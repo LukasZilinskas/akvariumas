@@ -1,7 +1,7 @@
 // Akvariumas (TV puslapis): piešimas, žuvyčių elgsena, rankų priėmimas iš telefono.
 /* global Peer, qrcode */
-import { createMission, GROWN } from './mission.js?v=10';
-import { createShark } from './shark.js?v=10';
+import { createMission, GROWN } from './mission.js?v=12';
+import { createShark } from './shark.js?v=11';
 
 const canvas = document.getElementById('tank');
 const ctx = canvas.getContext('2d');
@@ -675,6 +675,7 @@ function roundRect(x, y, w, h, r) {
 const mission = createMission({
   get W() { return W; }, get H() { return H; }, get S() { return S; },
   fishes, particles, makeFish, drawFish, pop, plink, sparkle, burst, rand,
+  hands: () => hands.values(),
   anyHand: () => [...hands.values()].some((h) => h.visible),
 });
 
@@ -689,6 +690,7 @@ const shark = createShark({
   // savaime atplaukia nuo 2 misijos lygio arba laisvame žaidime
   allowed: () => mission.phase === 'free' || (mission.phase === 'play' && mission.level >= 2),
   calm: () => mission.phase === 'play' || mission.phase === 'free',
+  prey: () => (mission.level === 3 && mission.phase === 'play' ? mission.goal[0] : null),
 });
 function newMission() { mission.start(); shark.reset(); }
 
@@ -700,11 +702,13 @@ function frame(nowMs) {
   lastT = t;
   updateHands(t);
   for (const h of hands.values()) { h.fol = h.folNext; h.folNext = 0; }
-  for (const f of fishes) updateFish(f, dt, t);
+  // „Lygis įveiktas“ – žuvytės, maistas ir ryklys sustoja, kad būtų aišku, jog lygis baigtas
+  const frozen = mission.paused();
+  if (!frozen) for (const f of fishes) updateFish(f, dt, t);
   updateBubbles(dt, t);
-  updateFood(dt, t);
+  if (!frozen) updateFood(dt, t);
   mission.update(dt, t);
-  shark.update(dt, t);
+  if (!frozen) shark.update(dt, t);
 
   ctx.drawImage(bg, 0, 0, W, H);
   drawRays(t);

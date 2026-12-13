@@ -2,8 +2,8 @@
 // Vaikai jį išvaro mojuodami rankomis šalia jo (du vaikai kartu – greičiau).
 // Animacinis ir nebaisus: žuvyčių neėda, tik gąsdina. Spalvos be rožinės (kalibravimo žymekliai).
 
-const FIRST_DELAY = 25; // s nuo 2 misijos lygio pradžios (arba laisvo žaidimo)
-const NEXT_DELAY = [70, 110]; // s tarp apsilankymų
+const FIRST_DELAY = 15; // s nuo 2 misijos lygio pradžios (arba laisvo žaidimo)
+const NEXT_DELAY = [30, 45]; // s tarp apsilankymų (dažnai – kad reikėtų ginti)
 const STAY = 35; // s, po kiek ryklys pats nuplaukia (jei neišvytas)
 
 export function createShark(w) {
@@ -93,7 +93,9 @@ export function createShark(w) {
         const d = Math.hypot(fd.x - s.x, fd.y - s.y);
         if (d < best) { best = d; tx = fd.x; ty = fd.y; }
       }
-      if (best >= 0.35 * w.S) {
+      const prey = w.prey && w.prey(); // 3 lygyje ryklys taikosi į auksinę žuvytę
+      if (best >= 0.35 * w.S && prey) { tx = prey.x; ty = prey.y; }
+      else if (best >= 0.35 * w.S) {
         const fs = w.fishes.filter((f) => !f.sp.school);
         if (fs.length) { tx = fs.reduce((a, f) => a + f.x, 0) / fs.length; ty = fs.reduce((a, f) => a + f.y, 0) / fs.length; }
       }

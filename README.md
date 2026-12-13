@@ -9,18 +9,24 @@ Ranka galima pradurti burbulus (pasigirsta „pop“).
 Per kelias minutes žuvytės „suvirškina“ ir pamažu grįžta į normalų dydį, todėl galima maitinti vėl.
 
 **Misija (prasideda automatiškai):** akvariume iš pradžių tik viena mažylė.
-1. 🐣 **Išmaitink mažylę.** Kai ji užauga, padeda ikrelių, ir iš jų išsirita 3 nauji mažyliai.
+1. 🐣 **Išmaitink mažylę.** Užaugusi ji padeda 3 ikrelius. **🦀 Apsaugok ikrelius:** 22 s į juos
+   lenda krabai ir bando nusinešti. Mojuok ranka šalia krabo, ir jis pabėgs (nešamą ikrelį paleis).
+   Išsirita tiek mažylių, kiek ikrelių išsaugota (bent 1).
 2. 🐟 **Užaugink 3 mažylius.** Ant smėlio stovi užrakinta lobio skrynia. Kai visi užauga, ji atsidaro
    ir iš jos išplaukia auksinė žuvytė.
 3. ⭐ **Užaugink auksinę žuvytę.** Ji labai drovi, todėl ranką reikia judinti lėtai. Užaugusi ji gauna karūną.
    Tada pasirodo vaivorykštė, visos žuvytės šoka ratu, ir prasideda laisvas žaidimas.
 
-Viršuje esantis skydelis rodo misijos numerį, žvaigždutes ir kiekvienos auginamos žuvytės augimo juostelę.
+Viršuje esantis skydelis rodo lygį, žvaigždutes, didelį skaičių **🍤 N – kiek dar kąsnelių iki kito lygio**
+ir bendrą lygio juostą. Virš kiekvienos auginamos žuvytės yra jos augimo juostelė.
+Įveikus lygį, žaidimas **4 s sustoja**: ekranas pritemsta, pasirodo užrašas „N LYGIS ĮVEIKTAS!“,
+žvaigždutės ir tai, kas laukia toliau.
 Suaugusios žuvytės būna sočios ir maistą palieka mažyliams. Visa misija – ~100 maitinimo gestų (dviem vaikams ~5 min.).
 Jei 2 min niekas nežaidžia, misija prasideda iš naujo. Ją taip pat galima paleisti iš naujo telefono
 mygtuku **🔄 Nauja misija** arba TV klavišu `n`. Klavišas `v` įjungia laisvą žaidimą su visomis žuvytėmis.
 
-**🦈 Ryklys:** nuo 2 misijos lygio (ir laisvame žaidime) kas ~1,5 min atplaukia ryklys. Prieš tai skamba
+**🦈 Ryklys:** nuo 2 misijos lygio (ir laisvame žaidime) pirmą kartą po 15 s, vėliau kas 30–45 s.
+3 lygyje ryklys taikosi į auksinę žuvytę. Prieš tai skamba
 „dun-dun“, pasirodo užrašas „Ryklys artėja!“ ir peleko šešėliai kraštuose. Ryklys nebaisus: žuvyčių neėda,
 bet jos išsigąsta ir bėga, o ryklys vagia maistą. Vaikai jį išvaro **mojuodami ranka šalia jo**: virš ryklio
 mažėja juostelė, o kai ji baigiasi, ryklys nuplaukia. Už tai visos žuvytės paauga, o skaitiklis

@@ -1,6 +1,6 @@
 // Telefonas: kamera -> žymekliai (kalibravimas) + MediaPipe ranka -> TV koordinatės -> WebRTC į TV.
 /* global Peer */
-import { solveHomography, applyH, detectMarkers, handOpenness, createHandTracker, zoneMap, learnZone, DEFAULT_ZONE } from './calib.js?v=10';
+import { solveHomography, applyH, detectMarkers, handOpenness, createHandTracker, zoneMap, learnZone, DEFAULT_ZONE } from './calib.js?v=11';
 
 // ilgesnis ttl: ranka trumpam dingusi iš kadro grįžta su tuo pačiu ID ir ta pačia spalva
 const tracker = createHandTracker({ ttl: 1500, maxJump: 0.3 });
