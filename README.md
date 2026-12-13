@@ -26,6 +26,26 @@ o vieno vaiko mostas išgąsdina tik tas žuvytes, kurios yra arti.
 
 ## Kur stovėti
 
+### ✋ Žymeklio režimas (numatytasis, paprasčiausias)
+
+```
+   [ TV ekranas ]
+        📱              ← telefonas gulsčiai po TV arba šalia jo, kamera ĮVAIKUS
+        ⋮  1–2 m
+     🧒    🧒           ← vaikai stovi ar sėdi prieš telefoną
+```
+
+- Kamera televizoriaus nemato, todėl kalibruoti nereikia, o rožiniai kampai TV ekrane pasislepia.
+- Rankos judesys kadre ištempiamas per visą TV ekraną, todėl siekti viršaus nereikia. TV rodo ✋ (atvira ranka)
+  arba ✊ (kumštis): taip vaikas mato, kur yra jo „ranka“ ir ar kumštis atpažintas.
+- **📏 Zona:** 6 s pamojuok ranka visur, kur vaikas pasiekia. Tada šis plotas tampa visu TV ekranu.
+  Mažiems vaikams taip lengviausia pasiekti ekrano kampus.
+- **↔ Veidrodis** įjungtas, kai kamera žiūri į vaikus: ranka į dešinę reiškia žymeklį į dešinę.
+  Jei telefonas stovi už vaikų, veidrodį išjunk.
+- **🔄📷** perjungia galinę ir priekinę kamerą.
+
+### 📺 Per TV ekraną (ranka „liečia“ ekraną)
+
 ```
    [ TV ekranas ]          ← vaikai stovi čia: 0,3–1 m nuo TV, rankos prieš ekraną (ekrano neliečia)
      🧒      🧒               stovi šonuose / žemiau, kad galvos neuždengtų rožinių kampų

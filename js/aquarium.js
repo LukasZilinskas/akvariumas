@@ -1,6 +1,6 @@
 // Akvariumas (TV puslapis): piešimas, žuvyčių elgsena, rankų priėmimas iš telefono.
 /* global Peer, qrcode */
-import { createMission, GROWN } from './mission.js';
+import { createMission, GROWN } from './mission.js?v=6';
 
 const canvas = document.getElementById('tank');
 const ctx = canvas.getContext('2d');
@@ -572,7 +572,7 @@ const hands = new Map(); // raktas -> {x,y,tx,ty,speed,open,last,born,visible,co
 // Kiekvienas vaikas mato savo rankos spalvą TV ekrane (be rožinės – ji rezervuota žymekliams).
 const FIST = 1.3, OPEN = 1.55; // rankos atvirumo slenksčiai (žr. calib.js handOpenness)
 const HAND_COLORS = ['62,200,255', '255,217,59', '120,240,130', '255,159,67'];
-function feedHand(key, u, v, tu, tv, open, t) {
+function feedHand(key, u, v, tu, tv, open, t, cursor = false) {
   if (u < -0.15 || u > 1.15 || v < -0.15 || v > 1.15) return;
   const x = u * W, y = v * H;
   let h = hands.get(key);
@@ -581,7 +581,7 @@ function feedHand(key, u, v, tu, tv, open, t) {
     let color = 0;
     while (used.has(color) && color < HAND_COLORS.length - 1) color++;
     h = { x, y, tx: tu * W, ty: tv * H, speed: 0, open, last: t, born: t, visible: true, rings: [], color, fol: 0, folNext: 0,
-      closedSince: open < FIST ? t : null, lastDrop: 0 };
+      closedSince: open < FIST ? t : null, lastDrop: 0, cursor };
     hands.set(key, h);
     return;
   }
@@ -592,7 +592,7 @@ function feedHand(key, u, v, tu, tv, open, t) {
   h.speed = h.speed * 0.6 + inst * 0.4;
   h.x = nx; h.y = ny;
   h.tx += (tu * W - h.tx) * a; h.ty += (tv * H - h.ty) * a;
-  h.open = open; h.last = t; h.visible = true;
+  h.open = open; h.last = t; h.visible = true; h.cursor = cursor;
   // Gestas „pabarstyti“: suspausti kumštį ir atgniaužti -> iš delno pabyra maisto.
   if (open < FIST) { if (h.closedSince == null) h.closedSince = t; }
   else if (open > OPEN && h.closedSince != null) {
@@ -624,6 +624,11 @@ function drawHands(t) {
     ctx.beginPath(); ctx.arc(h.x, h.y, r, 0, 7); ctx.fill();
     ctx.strokeStyle = `rgba(${c},0.8)`; ctx.lineWidth = Math.max(2, S * 0.004);
     ctx.beginPath(); ctx.arc(h.x, h.y, r * 0.55 + Math.sin(t * 4) * r * 0.05, 0, 7); ctx.stroke();
+    if (h.cursor) { // žymeklio režime ranka rodoma ekrane: ✋ atvira, ✊ kumštis (maitinimo gestas)
+      ctx.font = `${Math.round(r * 0.8)}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(h.open < FIST ? '✊' : '✋', h.x, h.y);
+    }
   }
 }
 
@@ -741,10 +746,11 @@ function onPhoneData(from, msg) {
   if (!msg || typeof msg !== 'object') return;
   const t = performance.now() / 1000;
   if (msg.t === 'cmd' && msg.cmd === 'mission') { mission.start(); return; }
+  if (msg.t === 'markers') { settings.markers = !!msg.show; return; } // žymeklio režime kampų nereikia
   if (msg.t === 'hello') {
     conns.get(from)?.send({ t: 'layout', markers: markerLayout, aspect: W / H });
   } else if (msg.t === 'hands' && Array.isArray(msg.hands)) {
-    msg.hands.forEach((h, i) => feedHand(`${from}:${h.id ?? i}`, h.x, h.y, h.tx ?? h.x, h.ty ?? h.y, h.open ?? 2, t));
+    msg.hands.forEach((h, i) => feedHand(`${from}:${h.id ?? i}`, h.x, h.y, h.tx ?? h.x, h.ty ?? h.y, h.open ?? 2, t, !!h.cursor));
   }
 }
 

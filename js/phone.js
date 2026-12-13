@@ -1,6 +1,6 @@
 // Telefonas: kamera -> žymekliai (kalibravimas) + MediaPipe ranka -> TV koordinatės -> WebRTC į TV.
 /* global Peer */
-import { solveHomography, applyH, detectMarkers, handOpenness, createHandTracker } from './calib.js';
+import { solveHomography, applyH, detectMarkers, handOpenness, createHandTracker, zoneMap, learnZone, DEFAULT_ZONE } from './calib.js?v=6';
 
 const tracker = createHandTracker();
 
@@ -20,7 +20,13 @@ const det = document.createElement('canvas');
 const dctx = det.getContext('2d', { willReadFrequently: true });
 
 const state = {
-  mode: 'auto', // auto | manual | touch
+  // pointer = kamera žiūri į vaikus, ranka valdo žymeklį visame TV (numatytasis, nereikia siekti ekrano)
+  // auto/manual = kamera žiūri į TV, ranka „liečia“ ekraną; touch = pirštu ant telefono
+  mode: localStorage.getItem('akv-mode') || 'pointer',
+  zone: JSON.parse(localStorage.getItem('akv-zone') || 'null') || { ...DEFAULT_ZONE },
+  mirror: localStorage.getItem('akv-mirror') !== '0',
+  facing: localStorage.getItem('akv-facing') || 'environment',
+  zoneRec: null,
   debug: false,
   sens: 0.5,
   // TV žymeklių centrai (normalizuoti); TV atsiunčia tikruosius, čia – spėjimas 16:9 ekranui.
@@ -58,6 +64,7 @@ function openConn() {
   conn.on('open', () => {
     setChip($('chipNet'), 'TV ✓', 'ok');
     conn.send({ t: 'hello' });
+    sendMarkers();
   });
   conn.on('data', (msg) => {
     if (msg && msg.t === 'layout' && Array.isArray(msg.markers) && msg.markers.length === 4) {
@@ -66,6 +73,10 @@ function openConn() {
     }
   });
   conn.on('close', () => { setChip($('chipNet'), 'TV: atsijungė', 'bad'); setTimeout(openConn, 2000); });
+}
+// Rožinių kampų TV reikia tik tada, kai kamera žiūri į TV.
+function sendMarkers() {
+  if (conn && conn.open) conn.send({ t: 'markers', show: state.mode === 'auto' || state.mode === 'manual' });
 }
 let lastSend = 0;
 function send(hands) {
@@ -78,9 +89,10 @@ function send(hands) {
 
 // ---------- Kamera ----------
 async function startCamera() {
+  if (video.srcObject) for (const tr of video.srcObject.getTracks()) tr.stop();
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: false,
-    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+    video: { facingMode: { ideal: state.facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
   });
   video.srcObject = stream;
   await video.play();
@@ -148,6 +160,8 @@ function loop() {
 
   if (state.mode === 'auto') detectScreen();
   const H = currentH();
+  const pointer = state.mode === 'pointer';
+  const toTv = pointer ? (p) => zoneMap(p, state.zone, state.mirror) : H ? (p) => applyH(H, ...p) : null;
 
   state.hands = [];
   if (landmarker) {
@@ -160,12 +174,16 @@ function loop() {
   const ids = tracker(state.hands.map((h) => h.palm), now);
   state.hands.forEach((h, i) => { h.id = ids[i]; });
   const out = [];
-  if (H) {
+  if (state.zoneRec) recordZone(now);
+  if (toTv) {
     for (const h of state.hands) {
-      const [x, y] = applyH(H, ...h.palm);
-      const [tx, ty] = applyH(H, ...h.tip);
+      const [x, y] = toTv(h.palm);
+      // žymeklio režime „pirštas“ = delnas (pirštu ekrano neliečiam, burbulus sprogdina delnas)
+      const [tx, ty] = pointer ? [x, y] : toTv(h.tip);
       h.tv = [x, y];
-      if (Number.isFinite(x) && Number.isFinite(y)) out.push({ id: h.id, x: r3(x), y: r3(y), tx: r3(tx), ty: r3(ty), open: r3(h.open) });
+      if (Number.isFinite(x) && Number.isFinite(y)) {
+        out.push({ id: h.id, x: r3(x), y: r3(y), tx: r3(tx), ty: r3(ty), open: r3(h.open), cursor: pointer || undefined });
+      }
     }
   }
   send(out);
@@ -176,8 +194,25 @@ function loop() {
 }
 const r3 = (v) => Math.round(v * 1000) / 1000;
 
+function recordZone(now) {
+  const z = state.zoneRec;
+  for (const h of state.hands) z.pts.push(h.palm);
+  const left = Math.ceil((z.until - now) / 1000);
+  if (left > 0) { showTip(`📏 Mojuok ranka visur, kur pasieki: aukštai, žemai, į šonus… ${left}`); return; }
+  state.zoneRec = null;
+  const zone = learnZone(z.pts);
+  if (zone) {
+    state.zone = zone;
+    localStorage.setItem('akv-zone', JSON.stringify(zone));
+    showTip('✓ Zona išsaugota');
+  } else showTip('Nepamačiau rankos – pabandyk dar kartą, stovėk 1–2 m nuo telefono');
+  setTimeout(hideTip, 2500);
+}
+
 function updateHud(H, now) {
-  if (state.mode === 'manual') {
+  if (state.mode === 'pointer') {
+    setChip($('chipCal'), `Žymeklis${state.mirror ? ' ↔' : ''}`, 'ok');
+  } else if (state.mode === 'manual') {
     setChip($('chipCal'), state.manualQuad ? 'Ekranas: rankinis ✓' : `Ekranas: bakstelk ${state.manualTaps.length + 1}/4`, state.manualQuad ? 'ok' : 'warn');
   } else if (state.quad && now - state.lastGood < 800) setChip($('chipCal'), 'Ekranas ✓', 'ok');
   else if (H) setChip($('chipCal'), 'Ekranas: laikomas paskutinis', 'warn');
@@ -218,6 +253,14 @@ function draw(H) {
       TV_CORNERS.forEach((c, i) => { const [x, y] = toScreen(applyH(inv, ...c), cr); i ? octx.lineTo(x, y) : octx.moveTo(x, y); });
       octx.closePath(); octx.stroke(); octx.setLineDash([]);
     }
+  }
+  if (state.mode === 'pointer') {
+    const z = state.zone;
+    const [ax, ay] = toScreen([z.x0, z.y0], cr), [bx, by] = toScreen([z.x1, z.y1], cr);
+    octx.strokeStyle = 'rgba(255,217,59,0.9)'; octx.lineWidth = 3; octx.setLineDash([10, 8]);
+    octx.strokeRect(ax, ay, bx - ax, by - ay); octx.setLineDash([]);
+    octx.fillStyle = 'rgba(255,217,59,0.9)'; octx.font = 'bold 13px system-ui'; octx.textAlign = 'left'; octx.textBaseline = 'top';
+    octx.fillText('žaidimo zona = visas TV ekranas', ax + 6, ay + 6);
   }
   if (state.mode === 'auto' && state.quad) {
     state.quad.forEach((p, i) => {
@@ -286,7 +329,7 @@ function drawTouch() {
     octx.fillStyle = '#3ec8ff'; octx.beginPath(); octx.arc(p.x, p.y, 24, 0, 7); octx.fill();
     const u = r3(p.x / ow), v = r3(p.y / oh);
     // bakstelėjimas = „kumštis“ trumpam, tada „atgniaužta“ -> TV pabarsto maisto
-    out.push({ id: 't' + id, x: u, y: v, tx: u, ty: v, open: performance.now() - p.t0 < 150 ? 1 : 2 });
+    out.push({ id: 't' + id, x: u, y: v, tx: u, ty: v, open: performance.now() - p.t0 < 150 ? 1 : 2, cursor: true });
   }
   send(out);
 }
@@ -308,6 +351,11 @@ for (const ev of ['pointerup', 'pointercancel']) over.addEventListener(ev, (e) =
 // ---------- Mygtukai ----------
 function setMode(m) {
   state.mode = m;
+  if (m !== 'touch') localStorage.setItem('akv-mode', m); // „pirštu“ – tik laikinas atsarginis
+  sendMarkers();
+  $('btnPointer').classList.toggle('on', m === 'pointer');
+  $('btnZone').classList.toggle('hidden', m !== 'pointer');
+  $('btnMirror').classList.toggle('hidden', m !== 'pointer');
   $('btnAuto').classList.toggle('on', m === 'auto');
   $('btnManual').classList.toggle('on', m === 'manual');
   $('btnTouch').classList.toggle('on', m === 'touch');
@@ -317,6 +365,18 @@ function setMode(m) {
     showTip('Laikyk telefoną ramiai ir bakstelk TV ekrano viršutinį kairį kampą');
   } else hideTip();
 }
+$('btnPointer').onclick = () => setMode('pointer');
+$('btnZone').onclick = () => { state.zoneRec = { until: performance.now() + 6000, pts: [] }; };
+$('btnMirror').onclick = () => {
+  state.mirror = !state.mirror;
+  localStorage.setItem('akv-mirror', state.mirror ? '1' : '0');
+  $('btnMirror').classList.toggle('on', state.mirror);
+};
+$('btnFlip').onclick = async () => {
+  state.facing = state.facing === 'environment' ? 'user' : 'environment';
+  localStorage.setItem('akv-facing', state.facing);
+  try { await startCamera(); } catch (e) { showTip('Kamera neįsijungė: ' + (e.name || e)); }
+};
 $('btnAuto').onclick = () => setMode('auto');
 $('btnManual').onclick = () => setMode('manual');
 $('btnTouch').onclick = () => setMode('touch');
@@ -355,6 +415,8 @@ $('btnStart').onclick = async () => {
   if (typeof Peer === 'function') connectTv();
   else setChip($('chipNet'), 'TV: nėra PeerJS (internetas?)', 'bad');
   requestAnimationFrame(loop);
+  setMode(state.mode);
+  $('btnMirror').classList.toggle('on', state.mirror);
   try {
     await startCamera();
   } catch (e) {

@@ -166,6 +166,37 @@ export function createHandTracker({ maxJump = 0.25, ttl = 500 } = {}) {
   };
 }
 
+// ---- Žymeklio režimas: kamera žiūri į vaikus, o ne į TV ----
+// Zona = kameros kadro stačiakampis (normalizuotos koord.), kuris ištempiamas į visą TV ekraną.
+// mirror = true, kai kamera stovi prie TV ir žiūri į vaikus (vaiko „dešinė“ kadre yra kairėje).
+export const DEFAULT_ZONE = { x0: 0.15, y0: 0.1, x1: 0.85, y1: 0.75 };
+
+export function zoneMap([x, y], zone = DEFAULT_ZONE, mirror = true) {
+  let u = (x - zone.x0) / (zone.x1 - zone.x0);
+  const v = (y - zone.y0) / (zone.y1 - zone.y0);
+  if (mirror) u = 1 - u;
+  const c = (a) => Math.max(-0.05, Math.min(1.05, a));
+  return [c(u), c(v)];
+}
+
+// Zona iš taškų, kur vaikas mojavo: 5–95 procentiliai (atmeta atsitiktinius šuolius) + 8 % paraštė.
+// Per maža zona padidinama iki 0.25, kad žymeklis nešokinėtų nuo mažiausio judesio.
+export function learnZone(points) {
+  if (points.length < 15) return null;
+  const q = (arr, p) => { const s = arr.slice().sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))]; };
+  const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
+  let x0 = q(xs, 0.05), x1 = q(xs, 0.95), y0 = q(ys, 0.05), y1 = q(ys, 0.95);
+  const grow = (a, b) => {
+    const pad = (b - a) * 0.08;
+    a -= pad; b += pad;
+    if (b - a < 0.25) { const m = (a + b) / 2; a = m - 0.125; b = m + 0.125; }
+    return [Math.max(0, a), Math.min(1, b)];
+  };
+  [x0, x1] = grow(x0, x1);
+  [y0, y1] = grow(y0, y1);
+  return { x0, y0, x1, y1 };
+}
+
 // Rankos atvirumas iš MediaPipe 21 taško: ~1 = kumštis, ~2+ = išskėsti pirštai.
 export function handOpenness(lm) {
   const d = (a, b) => Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y);

@@ -1,6 +1,6 @@
 // Paleidimas: node test/calib.test.mjs
 // Sintetinis kadras: TV ekranas perspektyvoje + 4 purpuriniai žymekliai + trukdžiai.
-import { solveHomography, applyH, detectMarkers, orderQuad, isMarkerPixel, createHandTracker } from '../js/calib.js';
+import { solveHomography, applyH, detectMarkers, orderQuad, isMarkerPixel, createHandTracker, zoneMap, learnZone } from '../js/calib.js';
 import assert from 'node:assert/strict';
 
 let fails = 0;
@@ -115,6 +115,33 @@ test('rankų ID: dvi rankos negauna to paties ID', () => {
   tr([[0.5, 0.5]], 0);
   const ids = tr([[0.5, 0.5], [0.52, 0.5]], 33);
   assert.notEqual(ids[0], ids[1]);
+});
+
+test('žymeklio zona: kampai ir veidrodis', () => {
+  const z = { x0: 0.2, y0: 0.1, x1: 0.8, y1: 0.7 };
+  assert.deepEqual(zoneMap([0.2, 0.1], z, false), [0, 0]);
+  assert.deepEqual(zoneMap([0.8, 0.7], z, false), [1, 1]);
+  // veidrodis: kadro kairė = TV dešinė
+  const [u, v] = zoneMap([0.2, 0.4], z, true);
+  close(u, 1, 1e-9, 'u'); close(v, 0.5, 1e-9, 'v');
+  // už zonos ribų – apkerpama, kad žymeklis liktų prie krašto
+  assert.deepEqual(zoneMap([0, 1], z, false), [-0.05, 1.05]);
+});
+
+test('zonos mokymasis: atmeta pavienius šuolius, prideda paraštę', () => {
+  const pts = [];
+  for (let i = 0; i < 100; i++) pts.push([0.4 + 0.2 * (i / 99), 0.3 + 0.3 * ((i * 7) % 100) / 99]);
+  pts.push([0.98, 0.02]); // klaidingas taškas
+  const z = learnZone(pts);
+  assert.ok(z.x1 < 0.7 && z.x0 > 0.35, JSON.stringify(z));
+  assert.ok(z.y0 < 0.3 && z.y1 > 0.6, JSON.stringify(z));
+  assert.equal(learnZone(pts.slice(0, 5)), null);
+});
+
+test('zonos mokymasis: per mažas judesys -> zona ne mažesnė už 0.25', () => {
+  const pts = Array.from({ length: 30 }, (_, i) => [0.5 + (i % 3) * 0.01, 0.5]);
+  const z = learnZone(pts);
+  close(z.x1 - z.x0, 0.25, 1e-6, 'plotis'); close(z.y1 - z.y0, 0.25, 1e-6, 'aukštis');
 });
 
 console.log(fails ? `\n${fails} nepavyko` : '\nVisi testai praėjo');

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Akvariumas – telefonas</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=6">
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body class="phone">
@@ -24,9 +24,13 @@
 <div id="tip" class="hidden"></div>
 
 <div id="bar" class="hidden">
-  <button id="btnManual" class="ghost">✋ 4 kampai rankiniu būdu</button>
-  <button id="btnAuto" class="ghost on">🎯 Auto žymekliai</button>
-  <button id="btnTouch" class="ghost">👆 Pirštu ant ekrano</button>
+  <button id="btnPointer" class="ghost">✋ Žymeklis</button>
+  <button id="btnZone" class="ghost">📏 Zona</button>
+  <button id="btnMirror" class="ghost">↔ Veidrodis</button>
+  <button id="btnFlip" class="ghost">🔄📷</button>
+  <button id="btnAuto" class="ghost">📺 Per TV ekraną</button>
+  <button id="btnManual" class="ghost">4 kampai</button>
+  <button id="btnTouch" class="ghost">👆 Pirštu</button>
   <button id="btnMission" class="ghost">🔄 Nauja misija</button>
   <button id="btnDebug" class="ghost">🔍</button>
   <label id="sensWrap" class="hidden">Jautrumas <input id="sens" type="range" min="0" max="1" step="0.05" value="0.5"></label>
@@ -34,13 +38,14 @@
 
 <div id="start">
   <h1>🐠 Akvariumas</h1>
-  <p>Laikyk telefoną gulsčiai ir nukreipk kamerą į televizorių, kad matytųsi visi 4 rožiniai kampai.
-     Tada pamojuok ranka tarp telefono ir TV ekrano.</p>
+  <p><b>✋ Žymeklis (paprasčiausia):</b> padėk telefoną gulsčiai po televizoriumi ar šalia jo,
+     kamera į vaikus (1–2 m). Ranka valdo žymeklį visame ekrane, todėl siekti viršaus nereikia.</p>
+  <p><b>📺 Per TV ekraną:</b> telefonas už vaikų, kamera į TV (matosi 4 rožiniai kampai), ranka prieš ekraną.</p>
   <input id="tvId" placeholder="TV kodas (pvz. akvariumas-ab12cd)" autocomplete="off">
   <button id="btnStart">▶ Pradėti</button>
   <p id="startErr" style="color:#ffd0d0"></p>
 </div>
 
-<script src="js/phone.js" type="module"></script>
+<script src="js/phone.js?v=6" type="module"></script>
 </body>
 </html>
