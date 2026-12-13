@@ -4,6 +4,29 @@ Televizoriuje plaukioja žuvytės. Telefono kamera nukreipta į televizorių: ji
 Lėtai judinant ranką žuvytės atplaukia ir suka ratus aplink ją. Greitai mostelėjus jos išsigąsta ir išsilaksto.
 Ranka galima pradurti burbulus (pasigirsta „pop“).
 
+**Maitinimas:** suspausk kumštį ir atgniaužk, ir iš delno pabirs maisto. Žuvytės jį suės ir paaugs
+(iki ~2 kartų). Užaugusi iki didžiausio dydžio žuvytė sužiba auksinėmis žvaigždutėmis.
+Per kelias minutes žuvytės „suvirškina“ ir pamažu grįžta į normalų dydį, todėl galima maitinti vėl.
+
+**Du vaikai kartu:** telefonas mato iki 4 rankų. Kiekviena ranka TV ekrane švyti savo spalva
+(mėlyna, geltona, žalia, oranžinė), maistas būna tos pačios spalvos. Žuvytės pasiskirsto tarp rankų,
+o vieno vaiko mostas išgąsdina tik tas žuvytes, kurios yra arti.
+
+## Kur stovėti
+
+```
+   [ TV ekranas ]          ← vaikai stovi čia: 0,3–1 m nuo TV, rankos prieš ekraną (ekrano neliečia)
+     🧒      🧒               stovi šonuose / žemiau, kad galvos neuždengtų rožinių kampų
+          ⋮
+          ⋮  2–3 m
+          📱                ← telefonas ant stovo arba lentynos, AUKŠČIAU vaikų galvų,
+                              nukreiptas į TV, kad kadre matytųsi visi 4 kampai
+```
+
+- Ranka „liečia“ ekraną toje vietoje, kur ją mato **telefonas**, ne vaikas. Kuo arčiau ekrano
+  laikoma ranka, tuo labiau sutampa tai, ką mato vaikas, su tuo, kur atplaukia žuvytės.
+- Jei vaikas uždengia rožinį kampą, žaidimas tęsiasi su paskutine kalibracija. Telefoną tada geriau nejudinti.
+
 ## Kaip veikia
 
 ```
@@ -35,9 +58,11 @@ Ranka galima pradurti burbulus (pasigirsta „pop“).
 4. Viršuje turi degti trys žali ženklai: **TV ✓ · Ekranas ✓ · Ranka ✓**.
 
 TV klaviatūra: `f` – per visą ekraną, `q` – QR kodas, `m` – paslėpti žymeklius, `h` – rankos švytėjimas,
-`d` – derinimo informacija. Pelė TV ekrane taip pat veikia kaip „ranka“ (patogu išbandyti be telefono).
+`d` – derinimo informacija, `r` – žuvytės vėl mažos. Pelė TV ekrane taip pat veikia kaip „ranka“,
+o pelės paspaudimas pabarsto maisto (patogu išbandyti be telefono).
 
-Jei kamera neveikia, telefone spausk **„Pirštu ant ekrano“**: tada telefonas veikia kaip jutiklinis kilimėlis.
+Jei kamera neveikia, telefone spausk **„Pirštu ant ekrano“**: tada telefonas veikia kaip jutiklinis kilimėlis
+(keli pirštai = kelios rankos, bakstelėjimas = maistas).
 
 ## Jei „Ekranas“ nerandamas
 

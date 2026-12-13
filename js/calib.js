@@ -136,6 +136,36 @@ export function detectMarkers(data, w, h, opts = {}) {
   return { quad: best ? best.q : null, blobs };
 }
 
+// Pastovūs rankų ID tarp kadrų. MediaPipe rankų tvarka kadre gali susikeisti, o TV turi žinoti,
+// kad tai ta pati ranka (kitaip „šuolis“ atrodytų kaip greitas mostas ir išgąsdintų žuvytes).
+// Godus artimiausio kaimyno priskyrimas: points = [[x,y], ...] (normalizuotos koord.), grąžina ID masyvą.
+export function createHandTracker({ maxJump = 0.25, ttl = 500 } = {}) {
+  let tracks = [];
+  let nextId = 1;
+  return function assign(points, now) {
+    tracks = tracks.filter((t) => now - t.last < ttl);
+    const pairs = [];
+    points.forEach((p, i) => tracks.forEach((t, j) => pairs.push([Math.hypot(p[0] - t.p[0], p[1] - t.p[1]), i, j])));
+    pairs.sort((a, b) => a[0] - b[0]);
+    const ids = new Array(points.length).fill(0);
+    const usedT = new Set();
+    for (const [d, i, j] of pairs) {
+      if (d > maxJump || ids[i] || usedT.has(j)) continue;
+      ids[i] = tracks[j].id;
+      usedT.add(j);
+      tracks[j].p = points[i];
+      tracks[j].last = now;
+    }
+    points.forEach((p, i) => {
+      if (ids[i]) return;
+      const t = { id: nextId++, p, last: now };
+      tracks.push(t);
+      ids[i] = t.id;
+    });
+    return ids;
+  };
+}
+
 // Rankos atvirumas iš MediaPipe 21 taško: ~1 = kumštis, ~2+ = išskėsti pirštai.
 export function handOpenness(lm) {
   const d = (a, b) => Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y);

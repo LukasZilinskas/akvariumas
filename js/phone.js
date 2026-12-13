@@ -1,6 +1,8 @@
 // Telefonas: kamera -> žymekliai (kalibravimas) + MediaPipe ranka -> TV koordinatės -> WebRTC į TV.
 /* global Peer */
-import { solveHomography, applyH, detectMarkers, handOpenness } from './calib.js';
+import { solveHomography, applyH, detectMarkers, handOpenness, createHandTracker } from './calib.js';
+
+const tracker = createHandTracker();
 
 const MP_VER = '0.10.14';
 const MP_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`;
@@ -93,7 +95,7 @@ async function loadHands() {
   const files = await vision.FilesetResolver.forVisionTasks(`${MP_URL}/wasm`);
   const opts = (delegate) => ({
     baseOptions: { modelAssetPath: MODEL_URL, delegate },
-    runningMode: 'VIDEO', numHands: 2,
+    runningMode: 'VIDEO', numHands: 4, // du vaikai × dvi rankos
     minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5,
   });
   try { landmarker = await vision.HandLandmarker.createFromOptions(files, opts('GPU')); }
@@ -155,13 +157,15 @@ function loop() {
       state.hands.push({ lm, palm, tip: [lm[8].x, lm[8].y], open: handOpenness(lm) });
     }
   }
+  const ids = tracker(state.hands.map((h) => h.palm), now);
+  state.hands.forEach((h, i) => { h.id = ids[i]; });
   const out = [];
   if (H) {
     for (const h of state.hands) {
       const [x, y] = applyH(H, ...h.palm);
       const [tx, ty] = applyH(H, ...h.tip);
       h.tv = [x, y];
-      if (Number.isFinite(x) && Number.isFinite(y)) out.push({ x: r3(x), y: r3(y), tx: r3(tx), ty: r3(ty), open: r3(h.open) });
+      if (Number.isFinite(x) && Number.isFinite(y)) out.push({ id: h.id, x: r3(x), y: r3(y), tx: r3(tx), ty: r3(ty), open: r3(h.open) });
     }
   }
   send(out);
@@ -272,20 +276,23 @@ function drawDebug(cr) {
 }
 
 // ---------- Pirštu ant ekrano (be kameros) ----------
-let touchPt = null;
+const touchPts = new Map(); // pointerId -> {x, y}; keli pirštai = keli vaikai
 function drawTouch() {
   octx.fillStyle = '#0b3f6b'; octx.fillRect(0, 0, ow, oh);
   octx.fillStyle = 'rgba(255,255,255,0.6)'; octx.font = '18px system-ui'; octx.textAlign = 'center';
-  octx.fillText('Vedžiok pirštu – žuvytės seka pirštą TV ekrane', ow / 2, oh / 2);
-  if (touchPt) {
-    octx.fillStyle = '#3ec8ff'; octx.beginPath(); octx.arc(touchPt.x, touchPt.y, 24, 0, 7); octx.fill();
-    const u = touchPt.x / ow, v = touchPt.y / oh;
-    send([{ x: r3(u), y: r3(v), tx: r3(u), ty: r3(v), open: 2 }]);
+  octx.fillText('Vedžiok pirštu – žuvytės seka. Bakstelk – pabirs maisto', ow / 2, oh / 2);
+  const out = [];
+  for (const [id, p] of touchPts) {
+    octx.fillStyle = '#3ec8ff'; octx.beginPath(); octx.arc(p.x, p.y, 24, 0, 7); octx.fill();
+    const u = r3(p.x / ow), v = r3(p.y / oh);
+    // bakstelėjimas = „kumštis“ trumpam, tada „atgniaužta“ -> TV pabarsto maisto
+    out.push({ id: 't' + id, x: u, y: v, tx: u, ty: v, open: performance.now() - p.t0 < 150 ? 1 : 2 });
   }
+  send(out);
 }
 
 over.addEventListener('pointerdown', (e) => {
-  if (state.mode === 'touch') { touchPt = { x: e.clientX, y: e.clientY }; return; }
+  if (state.mode === 'touch') { touchPts.set(e.pointerId, { x: e.clientX, y: e.clientY, t0: performance.now() }); return; }
   if (state.mode !== 'manual') return;
   const cr = contentRect();
   const p = [(e.clientX - cr.x) / cr.w, (e.clientY - cr.y) / cr.h];
@@ -295,8 +302,8 @@ over.addEventListener('pointerdown', (e) => {
   if (state.manualTaps.length === 4) { state.manualQuad = state.manualTaps.slice(); hideTip(); }
   else { state.manualQuad = null; showTip(`Bakstelk TV ekrano ${CORNER_NAMES[state.manualTaps.length]} kampą`); }
 });
-over.addEventListener('pointermove', (e) => { if (state.mode === 'touch' && e.buttons) touchPt = { x: e.clientX, y: e.clientY }; });
-over.addEventListener('pointerup', () => { if (state.mode === 'touch') touchPt = null; });
+over.addEventListener('pointermove', (e) => { if (state.mode === 'touch' && touchPts.has(e.pointerId)) touchPts.set(e.pointerId, { ...touchPts.get(e.pointerId), x: e.clientX, y: e.clientY }); });
+for (const ev of ['pointerup', 'pointercancel']) over.addEventListener(ev, (e) => touchPts.delete(e.pointerId));
 
 // ---------- Mygtukai ----------
 function setMode(m) {

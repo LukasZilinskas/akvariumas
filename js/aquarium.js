@@ -186,6 +186,8 @@ const SPECIES = {
 };
 
 const fishes = [];
+const MAX_SIZE = 1.9;
+const fishLen = (f) => f.len * S * f.size;
 function makeFish(kind) {
   const sp = SPECIES[kind];
   return {
@@ -193,6 +195,7 @@ function makeFish(kind) {
     x: rand(0.1, 0.9) * W, y: rand(0.15, 0.75) * H,
     vx: rand(-1, 1), vy: rand(-0.3, 0.3),
     len: rand(sp.len[0], sp.len[1]),
+    size: 1, sizeTarget: 1, chew: 0, eaten: 0, // auga ėdant
     phase: rand(0, 6), fear: 0, curious: 0,
     target: null, targetT: 0,
     orbit: rand(0, Math.PI * 2), orbitDir: Math.random() < 0.5 ? -1 : 1,
@@ -202,7 +205,7 @@ function makeFish(kind) {
 }
 function populate() {
   fishes.length = 0;
-  const plan = { clown: 4, tang: 3, sun: 3, mint: 3, neon: 12 };
+  const plan = { clown: 5, tang: 4, sun: 4, mint: 3, neon: 12 }; // užtenka dviem vaikams
   for (const [k, n] of Object.entries(plan)) for (let i = 0; i < n; i++) fishes.push(makeFish(k));
   // neonai pradeda būriu
   const cx = W * 0.3, cy = H * 0.4;
@@ -215,7 +218,7 @@ function newTarget(f) {
 }
 
 function updateFish(f, dt, t) {
-  const L = f.len * S;
+  const L = fishLen(f);
   const cruise = 0.11 * S * f.sp.speed;
   let ax = 0, ay = 0;
 
@@ -230,7 +233,7 @@ function updateFish(f, dt, t) {
     if (o === f) continue;
     const dx = f.x - o.x, dy = f.y - o.y;
     const d = Math.hypot(dx, dy);
-    const minD = (f.len + o.len) * S * 0.6;
+    const minD = (fishLen(f) + fishLen(o)) * 0.6;
     if (d < minD && d > 0.01) { sepX += dx / d * (minD - d) / minD; sepY += dy / d * (minD - d) / minD; }
     if (f.sp.school && o.sp.school && d < 0.2 * S) { cohX += o.x; cohY += o.y; alX += o.vx; alY += o.vy; nb++; }
   }
@@ -245,6 +248,19 @@ function updateFish(f, dt, t) {
   // rankos
   let fleeX = 0, fleeY = 0;
   f.curious = Math.max(0, f.curious - dt * 0.8);
+  // Smalsumui renkamės VIENĄ ranką: artimiausią, bet su mažiau „sekėjų“ – taip du vaikai
+  // pasidalina žuvytėmis. Esama ranka turi pirmenybę, kad žuvytė nešokinėtų tarp vaikų.
+  let fav = null, favScore = Infinity;
+  for (const h of hands.values()) {
+    if (!h.visible) continue;
+    const d = Math.hypot(f.x - h.x, f.y - h.y);
+    if (d > 0.75 * S) continue;
+    const others = h.fol - (f.fav === h ? 1 : 0);
+    let score = d * (1 + 0.35 * Math.max(0, others));
+    if (f.fav === h) score *= 0.6;
+    if (score < favScore) { favScore = score; fav = h; }
+  }
+  f.fav = fav;
   for (const h of hands.values()) {
     if (!h.visible) continue;
     const dx = f.x - h.x, dy = f.y - h.y;
@@ -259,7 +275,8 @@ function updateFish(f, dt, t) {
     if (f.fear > 0.15) {
       const w = (1 - Math.min(d / (0.6 * S), 1));
       fleeX += (dx / d) * w; fleeY += (dy / d) * w;
-    } else if (d < 0.75 * S && f.brave > 0.25) {
+    } else if (h === fav && f.brave > 0.25) {
+      h.folNext++;
       // smalsumas: plaukia prie rankos ir suka ratus aplink ją
       f.curious = Math.min(1, f.curious + dt * 2 * f.brave);
       f.orbit += dt * f.orbitDir * (0.8 + f.sp.speed * 0.5);
@@ -270,6 +287,22 @@ function updateFish(f, dt, t) {
     }
   }
   f.fear = Math.max(0, f.fear - dt * 0.45);
+
+  // maistas: artimiausias kąsnelis traukia labiau už ranką (kol nebaisu)
+  let hungry = false;
+  if (f.fear < 0.3 && foods.length) {
+    const mx = f.x + Math.cos(f.angle || 0) * L * 0.35, my = f.y + Math.sin(f.angle || 0) * L * 0.35;
+    let best = null, bd = 0.7 * S;
+    for (const fd of foods) {
+      const d = Math.hypot(fd.x - f.x, fd.y - f.y);
+      if (d < bd) { bd = d; best = fd; }
+    }
+    if (best) {
+      hungry = true;
+      seekX = best.x; seekY = best.y; seekW = 2.6;
+      if (Math.hypot(best.x - mx, best.y - my) < L * 0.3 + best.r * 2) eat(f, best);
+    }
+  }
 
   // tikslas
   const sx = seekX - f.x, sy = seekY - f.y;
@@ -289,7 +322,7 @@ function updateFish(f, dt, t) {
   if (f.y > H * 0.84) ay -= (f.y - H * 0.84) / m * 4;
   ay *= 0.7; // žuvys labiau plaukia horizontaliai
 
-  const maxV = cruise * (1 + 3 * f.fear + 0.5 * f.curious);
+  const maxV = cruise * (1 + 3 * f.fear + 0.5 * f.curious + (hungry ? 0.8 : 0));
   const accel = cruise * (2 + 6 * f.fear);
   f.vx += ax * accel * dt; f.vy += ay * accel * dt;
   const v = Math.hypot(f.vx, f.vy);
@@ -301,6 +334,10 @@ function updateFish(f, dt, t) {
   f.x = Math.max(-L, Math.min(W + L, f.x));
   f.y = Math.max(L * 0.5, Math.min(H * 0.9, f.y));
   f.phase += dt * (4 + Math.hypot(f.vx, f.vy) / S * 40);
+  // pamažu „suvirškina“ – po kelių minučių vėl normalaus dydžio, kad žaidimas neįkyrėtų
+  f.sizeTarget = Math.max(1, f.sizeTarget - dt * 0.003);
+  f.size += (f.sizeTarget - f.size) * Math.min(1, dt * 2);
+  f.chew = Math.max(0, f.chew - dt);
   f.blink -= dt;
   if (f.blink < -0.12) f.blink = rand(2, 6);
   // kryptis kinta sklandžiai
@@ -313,7 +350,7 @@ function updateFish(f, dt, t) {
 }
 
 function drawFish(f) {
-  const L = f.len * S;
+  const L = fishLen(f);
   const sp = f.sp;
   const R = sp.round;
   ctx.save();
@@ -389,10 +426,72 @@ function drawFish(f) {
   // burnytė
   ctx.strokeStyle = 'rgba(40,20,10,0.6)'; ctx.lineWidth = Math.max(1, L * 0.015);
   ctx.beginPath();
-  if (f.fear > 0.3) ctx.arc(0.34 * L, 0.04 * L, 0.025 * L, 0, Math.PI * 2);
+  if (f.chew > 0) ctx.arc(0.33 * L, 0.03 * L, (0.02 + 0.025 * Math.abs(Math.sin(f.chew * 30))) * L, 0, Math.PI * 2);
+  else if (f.fear > 0.3) ctx.arc(0.34 * L, 0.04 * L, 0.025 * L, 0, Math.PI * 2);
   else ctx.arc(0.3 * L, 0.03 * L, 0.04 * L, -0.2, 1.2);
   ctx.stroke();
   ctx.restore();
+}
+
+// ---------- Maistas ----------
+const foods = [];
+function dropFood(x, y, colorIdx) {
+  if (foods.length > 60) return;
+  const c = HAND_COLORS[colorIdx] || HAND_COLORS[0];
+  for (let i = 0; i < 5; i++) {
+    foods.push({ x: x + rand(-0.035, 0.035) * S, y: y + rand(-0.02, 0.02) * S, vy: rand(0.03, 0.05) * S,
+      r: rand(0.006, 0.009) * S, ph: rand(0, 6), life: 20, c });
+  }
+  plink();
+}
+function updateFood(dt, t) {
+  const floor = H * 0.85;
+  for (let i = foods.length - 1; i >= 0; i--) {
+    const fd = foods[i];
+    if (fd.y < floor) { fd.y += fd.vy * dt; fd.x += Math.sin(t * 2 + fd.ph) * 0.01 * S * dt; }
+    fd.life -= dt;
+    if (fd.life <= 0) foods.splice(i, 1);
+  }
+}
+function drawFood() {
+  for (const fd of foods) {
+    const a = Math.min(1, fd.life / 2);
+    ctx.fillStyle = `rgba(${fd.c},${a})`;
+    ctx.beginPath(); ctx.arc(fd.x, fd.y, fd.r, 0, 7); ctx.fill();
+    ctx.strokeStyle = `rgba(90,50,20,${0.6 * a})`; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+}
+function eat(f, fd) {
+  const i = foods.indexOf(fd);
+  if (i < 0) return;
+  foods.splice(i, 1);
+  f.chew = 0.35;
+  f.eaten++;
+  const wasMax = f.sizeTarget >= MAX_SIZE;
+  f.sizeTarget = Math.min(MAX_SIZE, f.sizeTarget + (f.sp.school ? 0.05 : 0.08));
+  for (let k = 0; k < 4; k++) particles.push({ x: fd.x, y: fd.y, vx: rand(-1, 1) * 0.04 * S, vy: rand(-1, 0) * 0.04 * S, life: 0.35, r: fd.r * 0.4 });
+  pop(0.7);
+  if (!wasMax && f.sizeTarget >= MAX_SIZE) sparkle(f.x, f.y);
+}
+function sparkle(x, y) {
+  // žuvytė užaugo iki didžiausios – auksinės žvaigždutės
+  for (let k = 0; k < 18; k++) {
+    const a = (k / 18) * Math.PI * 2;
+    particles.push({ x, y, vx: Math.cos(a) * 0.15 * S, vy: Math.sin(a) * 0.15 * S, life: 0.9, r: 0.008 * S, gold: true });
+  }
+  if (audio) { pop(1.5); setTimeout(() => pop(2), 90); setTimeout(() => pop(2.5), 180); }
+}
+function plink() {
+  if (!audio) return;
+  const t = audio.currentTime;
+  for (let i = 0; i < 3; i++) {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'triangle'; o.frequency.value = 900 + i * 250;
+    g.gain.setValueAtTime(0.0001, t + i * 0.05);
+    g.gain.exponentialRampToValueAtTime(0.12, t + i * 0.05 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.05 + 0.1);
+    o.connect(g).connect(audio.destination); o.start(t + i * 0.05); o.stop(t + i * 0.05 + 0.12);
+  }
 }
 
 // ---------- Burbulai ----------
@@ -442,19 +541,26 @@ function drawBubbles() {
     ctx.beginPath(); ctx.arc(b.x - b.r * 0.35, b.y - b.r * 0.35, b.r * 0.22, 0, 7); ctx.fill();
   }
   for (const p of particles) {
-    ctx.fillStyle = `rgba(255,255,255,${p.life * 2})`;
+    ctx.fillStyle = p.gold ? `rgba(255,215,60,${Math.min(1, p.life * 1.5)})` : `rgba(255,255,255,${p.life * 2})`;
     ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
   }
 }
 
 // ---------- Rankos ----------
-const hands = new Map(); // raktas -> {x,y,tx,ty,vx,vy,speed,open,last,born,visible}
+const hands = new Map(); // raktas -> {x,y,tx,ty,speed,open,last,born,visible,color,fol}
+// Kiekvienas vaikas mato savo rankos spalvą TV ekrane (be rožinės – ji rezervuota žymekliams).
+const FIST = 1.3, OPEN = 1.55; // rankos atvirumo slenksčiai (žr. calib.js handOpenness)
+const HAND_COLORS = ['62,200,255', '255,217,59', '120,240,130', '255,159,67'];
 function feedHand(key, u, v, tu, tv, open, t) {
   if (u < -0.15 || u > 1.15 || v < -0.15 || v > 1.15) return;
   const x = u * W, y = v * H;
   let h = hands.get(key);
   if (!h || t - h.last > 0.5) {
-    h = { x, y, tx: tu * W, ty: tv * H, speed: 0, open, last: t, born: t, visible: true, rings: [] };
+    const used = new Set([...hands.entries()].filter(([k]) => k !== key).map(([, o]) => o.color));
+    let color = 0;
+    while (used.has(color) && color < HAND_COLORS.length - 1) color++;
+    h = { x, y, tx: tu * W, ty: tv * H, speed: 0, open, last: t, born: t, visible: true, rings: [], color, fol: 0, folNext: 0,
+      closedSince: open < FIST ? t : null, lastDrop: 0 };
     hands.set(key, h);
     return;
   }
@@ -466,6 +572,12 @@ function feedHand(key, u, v, tu, tv, open, t) {
   h.x = nx; h.y = ny;
   h.tx += (tu * W - h.tx) * a; h.ty += (tv * H - h.ty) * a;
   h.open = open; h.last = t; h.visible = true;
+  // Gestas „pabarstyti“: suspausti kumštį ir atgniaužti -> iš delno pabyra maisto.
+  if (open < FIST) { if (h.closedSince == null) h.closedSince = t; }
+  else if (open > OPEN && h.closedSince != null) {
+    if (t - h.closedSince > 0.1 && t - h.lastDrop > 0.6) { dropFood(h.x, h.y, h.color); h.lastDrop = t; }
+    h.closedSince = null;
+  }
   if (h.speed > 1.1 * S && (!h.lastRing || t - h.lastRing > 0.25)) { h.rings.push({ x, y, t }); h.lastRing = t; }
 }
 function updateHands(t) {
@@ -479,15 +591,18 @@ function drawHands(t) {
   for (const h of hands.values()) {
     for (const r of h.rings) {
       const k = (t - r.t) / 0.8;
-      ctx.strokeStyle = `rgba(255,255,255,${0.5 * (1 - k)})`; ctx.lineWidth = 3;
+      ctx.strokeStyle = `rgba(${HAND_COLORS[h.color]},${0.6 * (1 - k)})`; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(r.x, r.y, (0.04 + 0.25 * k) * S, 0, 7); ctx.stroke();
     }
     if (!h.visible || !settings.glow) continue;
     const r = 0.08 * S;
+    const c = HAND_COLORS[h.color];
     const g = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, r);
-    g.addColorStop(0, 'rgba(255,255,240,0.35)'); g.addColorStop(1, 'rgba(255,255,240,0)');
+    g.addColorStop(0, `rgba(${c},0.45)`); g.addColorStop(1, `rgba(${c},0)`);
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(h.x, h.y, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = `rgba(${c},0.8)`; ctx.lineWidth = Math.max(2, S * 0.004);
+    ctx.beginPath(); ctx.arc(h.x, h.y, r * 0.55 + Math.sin(t * 4) * r * 0.05, 0, 7); ctx.stroke();
   }
 }
 
@@ -514,13 +629,16 @@ function frame(nowMs) {
   const dt = Math.min(0.05, t - lastT);
   lastT = t;
   updateHands(t);
+  for (const h of hands.values()) { h.fol = h.folNext; h.folNext = 0; }
   for (const f of fishes) updateFish(f, dt, t);
   updateBubbles(dt, t);
+  updateFood(dt, t);
 
   ctx.drawImage(bg, 0, 0, W, H);
   drawRays(t);
   drawWeeds(t);
-  const sorted = fishes.slice().sort((a, b) => a.len - b.len);
+  const sorted = fishes.slice().sort((a, b) => a.len * a.size - b.len * b.size);
+  drawFood();
   for (const f of sorted) drawFish(f);
   drawBubbles();
   drawHands(t);
@@ -534,7 +652,7 @@ function drawDebug(t) {
   ctx.fillStyle = '#fff'; ctx.font = '14px monospace';
   let y = y0 + 22;
   ctx.fillText(`rankų: ${[...hands.values()].filter((h) => h.visible).length}  telefonų: ${conns.size}`, x0 + 10, y); y += 18;
-  for (const [k, h] of hands) { ctx.fillText(`${k.slice(0, 14)} v=${(h.speed / S).toFixed(2)}S/s open=${(h.open ?? 0).toFixed(2)}`, x0 + 10, y); y += 18; }
+  for (const [k, h] of hands) { ctx.fillText(`${k.slice(0, 14)} v=${(h.speed / S).toFixed(2)}S/s open=${(h.open ?? 0).toFixed(2)} žuv=${h.fol}`, x0 + 10, y); y += 18; }
 }
 
 // ---------- Pelė (testavimui be telefono) ----------
@@ -594,7 +712,7 @@ function onPhoneData(from, msg) {
   if (msg.t === 'hello') {
     conns.get(from)?.send({ t: 'layout', markers: markerLayout, aspect: W / H });
   } else if (msg.t === 'hands' && Array.isArray(msg.hands)) {
-    msg.hands.forEach((h, i) => feedHand(`${from}:${i}`, h.x, h.y, h.tx ?? h.x, h.ty ?? h.y, h.open ?? 2, t));
+    msg.hands.forEach((h, i) => feedHand(`${from}:${h.id ?? i}`, h.x, h.y, h.tx ?? h.x, h.ty ?? h.y, h.open ?? 2, t));
   }
 }
 
@@ -620,13 +738,17 @@ document.getElementById('startBtn').addEventListener('click', () => {
 });
 document.getElementById('miniQr').addEventListener('click', () => overlay.classList.remove('hidden'));
 document.getElementById('closeOverlay').addEventListener('click', () => { initAudio(); overlay.classList.add('hidden'); });
-window.addEventListener('pointerdown', initAudio);
+window.addEventListener('pointerdown', (e) => {
+  initAudio();
+  if (e.target === canvas) dropFood(e.clientX, e.clientY, hands.get('pele')?.color ?? 0);
+});
 window.addEventListener('keydown', (e) => {
   initAudio();
   if (e.key === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
   if (e.key === 'm') settings.markers = !settings.markers;
   if (e.key === 'h') settings.glow = !settings.glow;
   if (e.key === 'd') settings.debug = !settings.debug;
+  if (e.key === 'r') for (const f of fishes) f.sizeTarget = 1;
   if (e.key === 'q') overlay.classList.toggle('hidden');
 });
 let cursorTimer = 0;
@@ -641,5 +763,6 @@ resize();
 populate();
 setStatus();
 requestAnimationFrame(frame);
+window.__akv = { hands, fishes }; // derinimui naršyklės konsolėje
 if (typeof Peer === 'function') startPeer();
 else document.getElementById('qrHint').textContent = 'Nepavyko įkelti PeerJS (reikia interneto).';

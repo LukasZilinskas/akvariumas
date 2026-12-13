@@ -1,6 +1,6 @@
 // Paleidimas: node test/calib.test.mjs
 // Sintetinis kadras: TV ekranas perspektyvoje + 4 purpuriniai žymekliai + trukdžiai.
-import { solveHomography, applyH, detectMarkers, orderQuad, isMarkerPixel } from '../js/calib.js';
+import { solveHomography, applyH, detectMarkers, orderQuad, isMarkerPixel, createHandTracker } from '../js/calib.js';
 import assert from 'node:assert/strict';
 
 let fails = 0;
@@ -92,6 +92,29 @@ test('aptikimas: purpurinis triukšmas (mažas taškelis) neišmuša keturkampio
   assert.ok(quad);
   const [x0, y0] = applyH(tvToCam, ...markersTv[0]);
   close(quad[0][0], x0, 1.5, 'TL x'); close(quad[0][1], y0, 1.5, 'TL y');
+});
+
+test('rankų ID: tvarkai susikeitus ID lieka su ta pačia ranka', () => {
+  const tr = createHandTracker();
+  const a = tr([[0.2, 0.5], [0.8, 0.5]], 0);
+  const b = tr([[0.79, 0.52], [0.21, 0.49]], 33); // MediaPipe grąžino atvirkščia tvarka
+  assert.deepEqual(b, [a[1], a[0]]);
+});
+
+test('rankų ID: nauja ranka gauna naują ID, dingusi pamirštama po ttl', () => {
+  const tr = createHandTracker({ ttl: 500 });
+  const [a] = tr([[0.2, 0.5]], 0);
+  const [b1, b2] = tr([[0.2, 0.5], [0.7, 0.3]], 33);
+  assert.equal(b1, a); assert.notEqual(b2, a);
+  const [c] = tr([[0.2, 0.5]], 1000); // po ilgos pertraukos – nauja ranka
+  assert.notEqual(c, a);
+});
+
+test('rankų ID: dvi rankos negauna to paties ID', () => {
+  const tr = createHandTracker();
+  tr([[0.5, 0.5]], 0);
+  const ids = tr([[0.5, 0.5], [0.52, 0.5]], 33);
+  assert.notEqual(ids[0], ids[1]);
 });
 
 console.log(fails ? `\n${fails} nepavyko` : '\nVisi testai praėjo');
