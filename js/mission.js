@@ -12,10 +12,10 @@ const BITE = { 1: 0.035, 2: 0.03, 3: 0.025 };
 export function createMission(w) {
   const m = {
     active: true, done: false, level: 0, phase: 'play', timer: 0,
-    goal: [], eggs: [], chest: null, banner: null, party: 0, stars: 0, lastHand: 0, dance: 0,
+    goal: [], eggs: [], chest: null, msg: null, party: 0, stars: 0, lastHand: 0, dance: 0,
   };
 
-  function banner(text, sub = '', dur = 4) { m.banner = { text, sub, t0: performance.now() / 1000, dur }; }
+  function banner(text, sub = '', dur = 4) { m.msg = { text, sub, t0: performance.now() / 1000, dur }; }
 
   function start() {
     w.fishes.length = 0;
@@ -244,10 +244,10 @@ export function createMission(w) {
   }
 
   function drawBanner(ctx, t) {
-    const b = m.banner;
+    const b = m.msg;
     if (!b) return;
     const k = performance.now() / 1000 - b.t0;
-    if (k > b.dur) { m.banner = null; return; }
+    if (k > b.dur) { m.msg = null; return; }
     const a = Math.min(1, k / 0.3, (b.dur - k) / 0.6);
     const sc = 1 + 0.15 * Math.max(0, 1 - k / 0.3);
     const S = w.S;

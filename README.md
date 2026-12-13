@@ -20,6 +20,13 @@ Suaugusios žuvytės būna sočios ir maistą palieka mažyliams. Visa misija tr
 Jei 2 min niekas nežaidžia, misija prasideda iš naujo. Ją taip pat galima paleisti iš naujo telefono
 mygtuku **🔄 Nauja misija** arba TV klavišu `n`. Klavišas `v` įjungia laisvą žaidimą su visomis žuvytėmis.
 
+**🦈 Ryklys:** nuo 2 misijos lygio (ir laisvame žaidime) kas ~1,5 min atplaukia ryklys. Prieš tai skamba
+„dun-dun“, pasirodo užrašas „Ryklys artėja!“ ir peleko šešėliai kraštuose. Ryklys nebaisus: žuvyčių neėda,
+bet jos išsigąsta ir bėga, o ryklys vagia maistą. Vaikai jį išvaro **mojuodami ranka šalia jo**: virš ryklio
+mažėja juostelė, o kai ji baigiasi, ryklys nuplaukia. Už tai visos žuvytės paauga, o skaitiklis
+„🦈 išvyta“ padidėja. Jei per 35 s ryklio neišvaro, jis nuplaukia pats. Iškviesti: telefono mygtukas 🦈
+arba TV klavišas `k`.
+
 **Du vaikai kartu:** telefonas mato iki 4 rankų. Kiekviena ranka TV ekrane švyti savo spalva
 (mėlyna, geltona, žalia, oranžinė), maistas būna tos pačios spalvos. Žuvytės pasiskirsto tarp rankų,
 o vieno vaiko mostas išgąsdina tik tas žuvytes, kurios yra arti.

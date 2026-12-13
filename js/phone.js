@@ -1,6 +1,6 @@
 // Telefonas: kamera -> žymekliai (kalibravimas) + MediaPipe ranka -> TV koordinatės -> WebRTC į TV.
 /* global Peer */
-import { solveHomography, applyH, detectMarkers, handOpenness, createHandTracker, zoneMap, learnZone, DEFAULT_ZONE } from './calib.js?v=6';
+import { solveHomography, applyH, detectMarkers, handOpenness, createHandTracker, zoneMap, learnZone, DEFAULT_ZONE } from './calib.js?v=9';
 
 const tracker = createHandTracker();
 
@@ -383,6 +383,7 @@ $('btnTouch').onclick = () => setMode('touch');
 $('btnMission').onclick = () => {
   if (conn && conn.open) conn.send({ t: 'cmd', cmd: 'mission' });
 };
+$('btnShark').onclick = () => { if (conn && conn.open) conn.send({ t: 'cmd', cmd: 'shark' }); };
 $('btnDebug').onclick = () => {
   state.debug = !state.debug;
   $('btnDebug').classList.toggle('on', state.debug);

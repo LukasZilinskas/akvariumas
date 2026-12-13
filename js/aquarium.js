@@ -1,6 +1,7 @@
 // Akvariumas (TV puslapis): piešimas, žuvyčių elgsena, rankų priėmimas iš telefono.
 /* global Peer, qrcode */
-import { createMission, GROWN } from './mission.js?v=6';
+import { createMission, GROWN } from './mission.js?v=9';
+import { createShark } from './shark.js?v=9';
 
 const canvas = document.getElementById('tank');
 const ctx = canvas.getContext('2d');
@@ -285,6 +286,15 @@ function updateFish(f, dt, t) {
       seekX = h.x + Math.cos(f.orbit) * r;
       seekY = h.y + Math.sin(f.orbit) * r * 0.7;
       seekW = 1.2 + f.brave;
+    }
+  }
+  const th = shark.threat();
+  if (th) {
+    const dx = f.x - th.x, dy = f.y - th.y, d = Math.hypot(dx, dy) || 1;
+    if (d < th.r) {
+      f.fear = Math.max(f.fear, 0.7);
+      const k = 2.5 * (1 - d / th.r);
+      fleeX += (dx / d) * k; fleeY += (dy / d) * k;
     }
   }
   f.fear = Math.max(0, f.fear - dt * 0.45);
@@ -655,6 +665,20 @@ const mission = createMission({
   anyHand: () => [...hands.values()].some((h) => h.visible),
 });
 
+// ---------- Ryklys ----------
+const shark = createShark({
+  get W() { return W; }, get H() { return H; }, get S() { return S; },
+  fishes, foods, sparkle, rand,
+  hands: () => hands.values(),
+  banner: (...a) => mission.banner(...a),
+  maxSize: () => mission.maxSize(),
+  audio: () => audio,
+  // savaime atplaukia nuo 2 misijos lygio arba laisvame žaidime
+  allowed: () => mission.phase === 'free' || (mission.phase === 'play' && mission.level >= 2),
+  calm: () => mission.phase === 'play' || mission.phase === 'free',
+});
+function newMission() { mission.start(); shark.reset(); }
+
 // ---------- Ciklas ----------
 let lastT = performance.now() / 1000;
 function frame(nowMs) {
@@ -667,6 +691,7 @@ function frame(nowMs) {
   updateBubbles(dt, t);
   updateFood(dt, t);
   mission.update(dt, t);
+  shark.update(dt, t);
 
   ctx.drawImage(bg, 0, 0, W, H);
   drawRays(t);
@@ -675,9 +700,11 @@ function frame(nowMs) {
   const sorted = fishes.slice().sort((a, b) => a.len * a.size - b.len * b.size);
   drawFood();
   for (const f of sorted) drawFish(f);
+  shark.draw(ctx, t);
   drawBubbles();
   drawHands(t);
   mission.drawUI(ctx, t);
+  shark.drawUI(ctx);
   drawMarkers();
   if (settings.debug) drawDebug(t);
   requestAnimationFrame(frame);
@@ -745,7 +772,8 @@ function startPeer() {
 function onPhoneData(from, msg) {
   if (!msg || typeof msg !== 'object') return;
   const t = performance.now() / 1000;
-  if (msg.t === 'cmd' && msg.cmd === 'mission') { mission.start(); return; }
+  if (msg.t === 'cmd' && msg.cmd === 'mission') { newMission(); return; }
+  if (msg.t === 'cmd' && msg.cmd === 'shark') { shark.summon(); return; }
   if (msg.t === 'markers') { settings.markers = !!msg.show; return; } // žymeklio režime kampų nereikia
   if (msg.t === 'hello') {
     conns.get(from)?.send({ t: 'layout', markers: markerLayout, aspect: W / H });
@@ -787,7 +815,8 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'h') settings.glow = !settings.glow;
   if (e.key === 'd') settings.debug = !settings.debug;
   if (e.key === 'r') for (const f of fishes) f.sizeTarget = 1;
-  if (e.key === 'n') mission.start(); // nauja misija
+  if (e.key === 'n') newMission(); // nauja misija
+  if (e.key === 'k') shark.summon(); // iškviesti ryklį
   if (e.key === 'v') { populate(); mission.freePlay(); } // laisvas žaidimas be misijos
   if (e.key === 'q') overlay.classList.toggle('hidden');
 });
@@ -803,6 +832,6 @@ resize();
 mission.start();
 setStatus();
 requestAnimationFrame(frame);
-window.__akv = { hands, fishes, mission }; // derinimui naršyklės konsolėje
+window.__akv = { hands, fishes, mission, shark }; // derinimui naršyklės konsolėje
 if (typeof Peer === 'function') startPeer();
 else document.getElementById('qrHint').textContent = 'Nepavyko įkelti PeerJS (reikia interneto).';
