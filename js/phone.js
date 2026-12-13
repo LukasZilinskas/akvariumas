@@ -1,8 +1,28 @@
 // Telefonas: kamera -> žymekliai (kalibravimas) + MediaPipe ranka -> TV koordinatės -> WebRTC į TV.
 /* global Peer */
-import { solveHomography, applyH, detectMarkers, handOpenness, createHandTracker, zoneMap, learnZone, DEFAULT_ZONE } from './calib.js?v=9';
+import { solveHomography, applyH, detectMarkers, handOpenness, createHandTracker, zoneMap, learnZone, DEFAULT_ZONE } from './calib.js?v=10';
 
-const tracker = createHandTracker();
+// ilgesnis ttl: ranka trumpam dingusi iš kadro grįžta su tuo pačiu ID ir ta pačia spalva
+const tracker = createHandTracker({ ttl: 1500, maxJump: 0.3 });
+// Rankų spalvos (tos pačios kaip TV): mėlyna, geltona, žalia, raudona. Spalvą parenka telefonas,
+// kad telefono ekrane ir TV ji sutaptų.
+const HAND_COLORS = ['40,140,255', '255,205,0', '40,200,80', '255,60,50'];
+const colorOf = new Map(); // rankos ID -> { c, seen }
+function assignColors(hands, now) {
+  for (const [id, v] of colorOf) if (now - v.seen > 1500) colorOf.delete(id);
+  for (const h of hands) {
+    let v = colorOf.get(h.id);
+    if (!v) {
+      const used = new Set([...colorOf.values()].map((x) => x.c));
+      let c = 0;
+      while (used.has(c) && c < HAND_COLORS.length - 1) c++;
+      v = { c, seen: now };
+      colorOf.set(h.id, v);
+    }
+    v.seen = now;
+    h.c = v.c;
+  }
+}
 
 const MP_VER = '0.10.14';
 const MP_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`;
@@ -173,6 +193,7 @@ function loop() {
   }
   const ids = tracker(state.hands.map((h) => h.palm), now);
   state.hands.forEach((h, i) => { h.id = ids[i]; });
+  assignColors(state.hands, now);
   const out = [];
   if (state.zoneRec) recordZone(now);
   if (toTv) {
@@ -182,7 +203,7 @@ function loop() {
       const [tx, ty] = pointer ? [x, y] : toTv(h.tip);
       h.tv = [x, y];
       if (Number.isFinite(x) && Number.isFinite(y)) {
-        out.push({ id: h.id, x: r3(x), y: r3(y), tx: r3(tx), ty: r3(ty), open: r3(h.open), cursor: pointer || undefined });
+        out.push({ id: h.id, x: r3(x), y: r3(y), tx: r3(tx), ty: r3(ty), open: r3(h.open), c: h.c, cursor: pointer || undefined });
       }
     }
   }
@@ -280,7 +301,8 @@ function draw(H) {
   }
   // rankos
   for (const h of state.hands) {
-    octx.strokeStyle = 'rgba(255,255,255,0.8)'; octx.lineWidth = 2;
+    const col = HAND_COLORS[h.c ?? 0];
+    octx.strokeStyle = `rgba(${col},0.9)`; octx.lineWidth = 3;
     octx.beginPath();
     for (const [a, b] of HAND_LINKS) {
       const [x1, y1] = toScreen([h.lm[a].x, h.lm[a].y], cr);
@@ -289,7 +311,8 @@ function draw(H) {
     }
     octx.stroke();
     const [px, py] = toScreen(h.palm, cr);
-    octx.fillStyle = '#3ec8ff'; octx.beginPath(); octx.arc(px, py, 12, 0, 7); octx.fill();
+    octx.fillStyle = `rgb(${col})`; octx.beginPath(); octx.arc(px, py, 14, 0, 7); octx.fill();
+    octx.strokeStyle = '#fff'; octx.lineWidth = 3; octx.stroke();
   }
   if (state.debug) drawDebug(cr);
 }

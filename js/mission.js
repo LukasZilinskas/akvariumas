@@ -6,8 +6,9 @@
 
 export const BABY = 0.45; // naujagimio dydis
 export const GROWN = 1.3; // „užaugo“
-// Kiek paauga nuo vieno kąsnio. Vienas gestas = 5 kąsneliai: 1 lygis ~5 gestai, 2 lygis ~15, 3 lygis ~7.
-const BITE = { 1: 0.035, 2: 0.03, 3: 0.025 };
+// Kiek paauga nuo vieno kąsnio. Vienas gestas = 1 kąsnelis:
+// 1 lygis ~17 kąsnių, 2 lygis ~21 kiekvienam iš 3 mažylių, 3 lygis ~24 (iš viso ~100 gestų, 2 vaikams ~5 min)
+const BITE = { 1: 0.05, 2: 0.04, 3: 0.035 };
 
 export function createMission(w) {
   const m = {

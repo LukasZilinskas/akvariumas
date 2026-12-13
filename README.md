@@ -4,7 +4,7 @@ Televizoriuje plaukioja žuvytės. Telefono kamera nukreipta į televizorių: ji
 Lėtai judinant ranką žuvytės atplaukia ir suka ratus aplink ją. Greitai mostelėjus jos išsigąsta ir išsilaksto.
 Ranka galima pradurti burbulus (pasigirsta „pop“).
 
-**Maitinimas:** suspausk kumštį ir atgniaužk, ir iš delno pabirs maisto. Žuvytės jį suės ir paaugs
+**Maitinimas:** suspausk kumštį ir atgniaužk, ir iš delno iškris vienas maisto kąsnelis. Žuvytės jį suės ir paaugs
 (iki ~2 kartų). Užaugusi iki didžiausio dydžio žuvytė sužiba auksinėmis žvaigždutėmis.
 Per kelias minutes žuvytės „suvirškina“ ir pamažu grįžta į normalų dydį, todėl galima maitinti vėl.
 
@@ -16,7 +16,7 @@ Per kelias minutes žuvytės „suvirškina“ ir pamažu grįžta į normalų d
    Tada pasirodo vaivorykštė, visos žuvytės šoka ratu, ir prasideda laisvas žaidimas.
 
 Viršuje esantis skydelis rodo misijos numerį, žvaigždutes ir kiekvienos auginamos žuvytės augimo juostelę.
-Suaugusios žuvytės būna sočios ir maistą palieka mažyliams. Visa misija trunka ~3–5 min. (~30 maitinimo gestų).
+Suaugusios žuvytės būna sočios ir maistą palieka mažyliams. Visa misija – ~100 maitinimo gestų (dviem vaikams ~5 min.).
 Jei 2 min niekas nežaidžia, misija prasideda iš naujo. Ją taip pat galima paleisti iš naujo telefono
 mygtuku **🔄 Nauja misija** arba TV klavišu `n`. Klavišas `v` įjungia laisvą žaidimą su visomis žuvytėmis.
 
@@ -28,7 +28,8 @@ mažėja juostelė, o kai ji baigiasi, ryklys nuplaukia. Už tai visos žuvytės
 arba TV klavišas `k`.
 
 **Du vaikai kartu:** telefonas mato iki 4 rankų. Kiekviena ranka TV ekrane švyti savo spalva
-(mėlyna, geltona, žalia, oranžinė), maistas būna tos pačios spalvos. Žuvytės pasiskirsto tarp rankų,
+(mėlyna, geltona, žalia, raudona) – spalvotas diskas su ✋ ir uodegėle; maistas tos pačios spalvos.
+Telefono ekrane rankos nuspalvintos tomis pačiomis spalvomis. Žuvytės pasiskirsto tarp rankų,
 o vieno vaiko mostas išgąsdina tik tas žuvytes, kurios yra arti.
 
 ## Kur stovėti

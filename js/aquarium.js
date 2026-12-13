@@ -1,7 +1,7 @@
 // Akvariumas (TV puslapis): piešimas, žuvyčių elgsena, rankų priėmimas iš telefono.
 /* global Peer, qrcode */
-import { createMission, GROWN } from './mission.js?v=9';
-import { createShark } from './shark.js?v=9';
+import { createMission, GROWN } from './mission.js?v=10';
+import { createShark } from './shark.js?v=10';
 
 const canvas = document.getElementById('tank');
 const ctx = canvas.getContext('2d');
@@ -468,10 +468,8 @@ const foods = [];
 function dropFood(x, y, colorIdx) {
   if (foods.length > 60) return;
   const c = HAND_COLORS[colorIdx] || HAND_COLORS[0];
-  for (let i = 0; i < 5; i++) {
-    foods.push({ x: x + rand(-0.035, 0.035) * S, y: y + rand(-0.02, 0.02) * S, vy: rand(0.03, 0.05) * S,
-      r: rand(0.006, 0.009) * S, ph: rand(0, 6), life: 20, c });
-  }
+  // vienas gestas = vienas kąsnelis (kad maitinimas truktų ilgiau ir kiekvienas kąsnis būtų matomas)
+  foods.push({ x, y, vy: 0.035 * S, r: 0.013 * S, ph: rand(0, 6), life: 25, c });
   plink();
 }
 function updateFood(dt, t) {
@@ -581,8 +579,9 @@ function drawBubbles() {
 const hands = new Map(); // raktas -> {x,y,tx,ty,speed,open,last,born,visible,color,fol}
 // Kiekvienas vaikas mato savo rankos spalvą TV ekrane (be rožinės – ji rezervuota žymekliams).
 const FIST = 1.3, OPEN = 1.55; // rankos atvirumo slenksčiai (žr. calib.js handOpenness)
-const HAND_COLORS = ['62,200,255', '255,217,59', '120,240,130', '255,159,67'];
-function feedHand(key, u, v, tu, tv, open, t, cursor = false) {
+// mėlyna, geltona, žalia, raudona – lengvai atskiriamos (rožinė/violetinė netinka: tai kalibravimo žymekliai)
+const HAND_COLORS = ['40,140,255', '255,205,0', '40,200,80', '255,60,50'];
+function feedHand(key, u, v, tu, tv, open, t, cursor = false, colorHint = null) {
   if (u < -0.15 || u > 1.15 || v < -0.15 || v > 1.15) return;
   const x = u * W, y = v * H;
   let h = hands.get(key);
@@ -590,8 +589,9 @@ function feedHand(key, u, v, tu, tv, open, t, cursor = false) {
     const used = new Set([...hands.entries()].filter(([k]) => k !== key).map(([, o]) => o.color));
     let color = 0;
     while (used.has(color) && color < HAND_COLORS.length - 1) color++;
+    if (colorHint != null && colorHint >= 0 && colorHint < HAND_COLORS.length) color = colorHint; // telefonas jau parinko
     h = { x, y, tx: tu * W, ty: tv * H, speed: 0, open, last: t, born: t, visible: true, rings: [], color, fol: 0, folNext: 0,
-      closedSince: open < FIST ? t : null, lastDrop: 0, cursor };
+      closedSince: open < FIST ? t : null, lastDrop: 0, cursor, trail: [] };
     hands.set(key, h);
     return;
   }
@@ -603,10 +603,13 @@ function feedHand(key, u, v, tu, tv, open, t, cursor = false) {
   h.x = nx; h.y = ny;
   h.tx += (tu * W - h.tx) * a; h.ty += (tv * H - h.ty) * a;
   h.open = open; h.last = t; h.visible = true; h.cursor = cursor;
+  if (colorHint != null && colorHint >= 0 && colorHint < HAND_COLORS.length) h.color = colorHint;
+  h.trail.push({ x: h.x, y: h.y, t });
+  while (h.trail.length && t - h.trail[0].t > 0.4) h.trail.shift();
   // Gestas „pabarstyti“: suspausti kumštį ir atgniaužti -> iš delno pabyra maisto.
   if (open < FIST) { if (h.closedSince == null) h.closedSince = t; }
   else if (open > OPEN && h.closedSince != null) {
-    if (t - h.closedSince > 0.1 && t - h.lastDrop > 0.6) { dropFood(h.x, h.y, h.color); h.lastDrop = t; }
+    if (t - h.closedSince > 0.1 && t - h.lastDrop > 0.5) { dropFood(h.x, h.y, h.color); h.lastDrop = t; }
     h.closedSince = null;
   }
   if (h.speed > 1.1 * S && (!h.lastRing || t - h.lastRing > 0.25)) { h.rings.push({ x, y, t }); h.lastRing = t; }
@@ -628,6 +631,12 @@ function drawHands(t) {
     if (!h.visible || !settings.glow) continue;
     const r = 0.08 * S;
     const c = HAND_COLORS[h.color];
+    // spalvota uodegėlė – matosi, kuria kryptimi juda kiekviena ranka
+    h.trail.forEach((p, i) => {
+      const k = (i + 1) / h.trail.length;
+      ctx.fillStyle = `rgba(${c},${0.35 * k})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.25 * k, 0, 7); ctx.fill();
+    });
     const g = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, r);
     g.addColorStop(0, `rgba(${c},0.45)`); g.addColorStop(1, `rgba(${c},0)`);
     ctx.fillStyle = g;
@@ -635,6 +644,10 @@ function drawHands(t) {
     ctx.strokeStyle = `rgba(${c},0.8)`; ctx.lineWidth = Math.max(2, S * 0.004);
     ctx.beginPath(); ctx.arc(h.x, h.y, r * 0.55 + Math.sin(t * 4) * r * 0.05, 0, 7); ctx.stroke();
     if (h.cursor) { // žymeklio režime ranka rodoma ekrane: ✋ atvira, ✊ kumštis (maitinimo gestas)
+      // ryškus savos spalvos diskas su baltu kraštu – kad vaikai atskirtų, kuri ranka kurio
+      ctx.fillStyle = `rgba(${c},0.9)`;
+      ctx.beginPath(); ctx.arc(h.x, h.y, r * 0.5, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(3, S * 0.006); ctx.stroke();
       ctx.font = `${Math.round(r * 0.8)}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(h.open < FIST ? '✊' : '✋', h.x, h.y);
@@ -778,7 +791,7 @@ function onPhoneData(from, msg) {
   if (msg.t === 'hello') {
     conns.get(from)?.send({ t: 'layout', markers: markerLayout, aspect: W / H });
   } else if (msg.t === 'hands' && Array.isArray(msg.hands)) {
-    msg.hands.forEach((h, i) => feedHand(`${from}:${h.id ?? i}`, h.x, h.y, h.tx ?? h.x, h.ty ?? h.y, h.open ?? 2, t, !!h.cursor));
+    msg.hands.forEach((h, i) => feedHand(`${from}:${h.id ?? i}`, h.x, h.y, h.tx ?? h.x, h.ty ?? h.y, h.open ?? 2, t, !!h.cursor, h.c ?? null));
   }
 }
 
