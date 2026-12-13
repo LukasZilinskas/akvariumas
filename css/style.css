@@ -1,0 +1,65 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b3f6b; color: #fff;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-user-select: none; user-select: none; }
+body.nocursor, body.nocursor * { cursor: none !important; }
+button { font: inherit; border: 0; border-radius: 999px; padding: 0.8em 1.6em; font-weight: 700;
+  background: #ffd93b; color: #1b2b44; cursor: pointer; box-shadow: 0 4px 0 #c9a400; }
+button:active { transform: translateY(2px); box-shadow: 0 2px 0 #c9a400; }
+button.ghost { background: rgba(255,255,255,0.15); color: #fff; box-shadow: none; }
+.hidden { display: none !important; }
+
+/* ---- TV ---- */
+#tank { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+#overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(5, 30, 55, 0.55); }
+.card { background: rgba(255,255,255,0.96); color: #1b2b44; border-radius: 28px; padding: 32px 40px;
+  display: flex; gap: 36px; align-items: center; max-width: 90vw; box-shadow: 0 20px 60px rgba(0,0,0,0.35); }
+.card h1 { margin: 0 0 8px; font-size: clamp(28px, 4vw, 48px); }
+.card button.ghost { background: #e3edf5; color: #1b2b44; }
+.card ol { margin: 12px 0 20px; padding-left: 1.2em; font-size: clamp(15px, 1.6vw, 20px); line-height: 1.5; }
+#qr { width: clamp(180px, 26vh, 320px); height: clamp(180px, 26vh, 320px); flex: none; }
+#qr svg, #miniQr svg { width: 100%; height: 100%; display: block; }
+#qrUrl { font-size: 12px; color: #567; word-break: break-all; margin-top: 6px; }
+#qrHint { font-size: 14px; color: #b33; min-height: 1em; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+#status { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 6px 14px;
+  border-radius: 999px; background: rgba(0,0,0,0.35); font-size: 14px; opacity: 0.8; }
+#status.ok { background: rgba(20, 120, 60, 0.5); }
+#miniQr { position: fixed; right: 50%; bottom: 46px; transform: translateX(50%); width: 64px; height: 64px;
+  background: #fff; border-radius: 8px; padding: 2px; opacity: 0.0; transition: opacity .3s; cursor: pointer; }
+body:hover #miniQr { opacity: 0.85; }
+
+/* ---- Telefonas ---- */
+.phone { background: #000; }
+#stage { position: fixed; inset: 0; }
+#video, #over { position: absolute; inset: 0; width: 100%; height: 100%; }
+#video { object-fit: contain; background: #000; }
+#over { touch-action: none; }
+#hud { position: fixed; left: 0; right: 0; top: 0; padding: max(8px, env(safe-area-inset-top)) 10px 8px;
+  display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px;
+  background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0)); pointer-events: none; }
+.chip { padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,0.15); }
+.chip.ok { background: rgba(40, 170, 90, 0.75); }
+.chip.warn { background: rgba(220, 140, 20, 0.8); }
+.chip.bad { background: rgba(200, 50, 50, 0.8); }
+#bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 10px max(10px, env(safe-area-inset-bottom));
+  display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;
+  background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0.6)); }
+#bar button { padding: 0.55em 1.1em; font-size: 14px; }
+#bar button.on { background: #2fd3a0; box-shadow: 0 4px 0 #17a87c; }
+#tip { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.7);
+  padding: 14px 18px; border-radius: 16px; text-align: center; max-width: 85vw; font-size: 16px; pointer-events: none; }
+#start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 18px; padding: 24px; text-align: center; background: linear-gradient(#2fb6d8, #0b3f6b); }
+#start h1 { margin: 0; font-size: 30px; }
+#start p { margin: 0; max-width: 34em; line-height: 1.45; }
+#start input { font: inherit; padding: 10px 14px; border-radius: 12px; border: 0; width: 16em; text-align: center; }
+#sensWrap { display: flex; align-items: center; gap: 6px; color: #fff; font-size: 13px; }
+
+/* ---- Pradinis ---- */
+.home { display: flex; align-items: center; justify-content: center; background: linear-gradient(#2fb6d8, #0b3f6b); }
+.home main { text-align: center; padding: 24px; }
+.home h1 { font-size: clamp(32px, 6vw, 64px); margin: 0 0 8px; }
+.home p { max-width: 36em; margin: 0 auto 28px; line-height: 1.5; }
+.home .row { justify-content: center; }
+.home a button { font-size: 20px; }

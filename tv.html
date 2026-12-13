@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Akvariumas – TV</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+</head>
+<body>
+<canvas id="tank"></canvas>
+
+<div id="overlay">
+  <div class="card">
+    <div id="qr"></div>
+    <div>
+      <h1>🐠 Akvariumas</h1>
+      <ol>
+        <li>Telefono kamera nuskenuok QR kodą.</li>
+        <li>Telefone spausk <b>„Pradėti“</b> ir nukreipk kamerą į televizorių. Turi matytis visi 4 rožiniai kampai.</li>
+        <li>Pamojuok ranka prieš ekraną. Žuvytės plauks prie rankos, o greitai mostelėjus išsigąs!</li>
+      </ol>
+      <div class="row">
+        <button id="startBtn">⛶ Per visą ekraną</button>
+        <button id="closeOverlay" class="ghost">Uždaryti</button>
+      </div>
+      <div id="qrUrl"></div>
+      <div id="qrHint"></div>
+    </div>
+  </div>
+</div>
+
+<div id="status"></div>
+<div id="miniQr" title="Rodyti QR kodą"></div>
+
+<script src="js/aquarium.js" type="module"></script>
+</body>
+</html>

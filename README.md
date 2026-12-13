@@ -1,0 +1,82 @@
+# 🐠 Akvariumas – interaktyvus žaidimas vaikams
+
+Televizoriuje plaukioja žuvytės. Telefono kamera nukreipta į televizorių: ji mato ir ekraną, ir vaiko ranką prieš jį.
+Lėtai judinant ranką žuvytės atplaukia ir suka ratus aplink ją. Greitai mostelėjus jos išsigąsta ir išsilaksto.
+Ranka galima pradurti burbulus (pasigirsta „pop“).
+
+## Kaip veikia
+
+```
+ Kompiuteris ──HDMI──► TV: tv.html (akvariumas + 4 rožiniai žymekliai kampuose)
+      ▲                           ▲
+      │ WebRTC (PeerJS)           │ kamera mato TV ir ranką
+      │                           │
+ Telefonas: phone.html ── MediaPipe Hands (rankos taškai)
+                       ── žymeklių paieška -> homografija (kameros vaizdas -> TV koordinatės)
+```
+
+1. **Kalibravimas.** TV ekrano kampuose rodomi 4 ryškiai rožiniai (#ff00ff) kvadratai. Telefonas kiekviename
+   kadre randa jų centrus, iš 4 taškų porų apskaičiuoja homografiją (perspektyvos transformaciją) ir taip
+   žino, kurią TV vietą „dengia“ ranka. Kai telefonas pajuda, kalibravimas atsinaujina pats.
+   Jei ranka uždengia žymeklį, naudojama paskutinė gera kalibracija.
+   Jei žymeklių rasti nepavyksta, spausk **„4 kampai rankiniu būdu“** ir bakstelk TV ekrano kampus
+   (tada telefonas turi stovėti nejudėdamas).
+2. **Ranka.** Naudojamas nemokamas Google MediaPipe Hand Landmarker modelis. Jis veikia telefone, naršyklėje.
+   Vaizdas niekur nesiunčiamas, į TV keliauja tik rankos taškų koordinatės.
+3. **Ryšys.** Telefonas ir TV puslapis jungiasi tiesiogiai per WebRTC. Viešas nemokamas PeerJS serveris
+   reikalingas tik susipažinti (perduoda TV kodą).
+
+## Žaidimas namuose
+
+1. Kompiuteris prijungtas prie TV per HDMI. Atidaryk `…/tv.html`, spausk **„Per visą ekraną“**.
+2. Telefonu nuskenuok QR kodą iš TV, spausk **„Pradėti“**, leisk naudoti kamerą.
+3. Telefoną laikyk **gulsčiai**, 1,5–3 m nuo TV, kad kadre matytųsi visi 4 rožiniai kampai.
+   Geriausia telefoną padėti ant stovo arba atremti. Vaikas ranką kiša tarp telefono ir TV.
+4. Viršuje turi degti trys žali ženklai: **TV ✓ · Ekranas ✓ · Ranka ✓**.
+
+TV klaviatūra: `f` – per visą ekraną, `q` – QR kodas, `m` – paslėpti žymeklius, `h` – rankos švytėjimas,
+`d` – derinimo informacija. Pelė TV ekrane taip pat veikia kaip „ranka“ (patogu išbandyti be telefono).
+
+Jei kamera neveikia, telefone spausk **„Pirštu ant ekrano“**: tada telefonas veikia kaip jutiklinis kilimėlis.
+
+## Jei „Ekranas“ nerandamas
+
+- Spausk 🔍 telefone: dešinėje viršuje matysi, kuriuos taškus kamera laiko rožiniais.
+  Turi būti lygiai 4 dėmės. Paslink **„Jautrumas“** slankiklį.
+- TV per ryškus, ir kamera rožinę mato kaip baltą: sumažink TV ryškumą arba kontrastą
+  (arba įjunk kambaryje šviesą, kad kamera mažiau „išdegintų“ ekraną).
+- Rožiniai daiktai kambaryje (žaislai, drabužiai) gali trukdyti. Telefono derinimo vaizdas parodys, kas trukdo.
+
+## Talpinimas (GitHub Pages)
+
+iPhone kamera naršyklėje veikia tik per **HTTPS**, todėl puslapiai talpinami GitHub Pages:
+
+1. github.com → *New repository* (pvz., `akvariumas`, Public).
+2. Įkelk visą šio aplanko turinį (*Add file → Upload files* arba `git push`).
+3. *Settings → Pages → Build and deployment → Deploy from a branch → main / (root)* → *Save*.
+4. Po minutės: `https://<vartotojas>.github.io/akvariumas/tv.html` atidaryk kompiuteryje prie TV.
+
+Interneto reikia: bibliotekos (PeerJS, MediaPipe, QR) kraunamos iš CDN.
+Rankų modelis pirmą kartą siunčiamas ~17 MB, vėliau naršyklė jį laiko talpykloje.
+
+## Vietinis bandymas
+
+```powershell
+python -m http.server 8765
+```
+Atidaryk `http://localhost:8765/tv.html` ir antrame skirtuke `phone.html#<TV kodas>` (režimas „Pirštu ant ekrano“).
+Telefono kamera per `http://` neveiks: tam reikia GitHub Pages.
+
+Testai (kalibravimas, homografija, žymeklių paieška sintetiniuose kadruose):
+```powershell
+node test/calib.test.mjs
+```
+
+## Failai
+
+| Failas | Paskirtis |
+|---|---|
+| `tv.html`, `js/aquarium.js` | akvariumas: fonas, jūržolės, žuvytės (elgsena), burbulai, žymekliai, ryšys |
+| `phone.html`, `js/phone.js` | kamera, MediaPipe, kalibravimas (auto/rankinis), siuntimas į TV |
+| `js/calib.js` | homografija, rožinių žymeklių paieška, rankos atvirumas (be DOM, testuojama node) |
+| `test/calib.test.mjs` | testai |

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Akvariumas – telefonas</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body class="phone">
+<div id="stage">
+  <video id="video" playsinline muted autoplay></video>
+  <canvas id="over"></canvas>
+</div>
+
+<div id="hud">
+  <span id="chipNet" class="chip">TV: –</span>
+  <span id="chipCal" class="chip">Ekranas: –</span>
+  <span id="chipHand" class="chip">Ranka: –</span>
+  <span id="chipFps" class="chip"></span>
+</div>
+
+<div id="tip" class="hidden"></div>
+
+<div id="bar" class="hidden">
+  <button id="btnManual" class="ghost">✋ 4 kampai rankiniu būdu</button>
+  <button id="btnAuto" class="ghost on">🎯 Auto žymekliai</button>
+  <button id="btnTouch" class="ghost">👆 Pirštu ant ekrano</button>
+  <button id="btnDebug" class="ghost">🔍</button>
+  <label id="sensWrap" class="hidden">Jautrumas <input id="sens" type="range" min="0" max="1" step="0.05" value="0.5"></label>
+</div>
+
+<div id="start">
+  <h1>🐠 Akvariumas</h1>
+  <p>Laikyk telefoną gulsčiai ir nukreipk kamerą į televizorių, kad matytųsi visi 4 rožiniai kampai.
+     Tada pamojuok ranka tarp telefono ir TV ekrano.</p>
+  <input id="tvId" placeholder="TV kodas (pvz. akvariumas-ab12cd)" autocomplete="off">
+  <button id="btnStart">▶ Pradėti</button>
+  <p id="startErr" style="color:#ffd0d0"></p>
+</div>
+
+<script src="js/phone.js" type="module"></script>
+</body>
+</html>
