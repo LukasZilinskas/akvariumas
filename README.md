@@ -4,34 +4,44 @@ Televizoriuje plaukioja žuvytės. Telefono kamera nukreipta į televizorių: ji
 Lėtai judinant ranką žuvytės atplaukia ir suka ratus aplink ją. Greitai mostelėjus jos išsigąsta ir išsilaksto.
 Ranka galima pradurti burbulus (pasigirsta „pop“).
 
-**Maitinimas:** suspausk kumštį ir atgniaužk, ir iš delno iškris vienas maisto kąsnelis. Žuvytės jį suės ir paaugs
-(iki ~2 kartų). Užaugusi iki didžiausio dydžio žuvytė sužiba auksinėmis žvaigždutėmis.
-Per kelias minutes žuvytės „suvirškina“ ir pamažu grįžta į normalų dydį, todėl galima maitinti vėl.
+**Maitinimas:** suspausk kumštį ir atgniaužk, ir iš delno iškris vienas maisto kąsnelis. Žuvytės jį suės ir paaugs.
+**Vienu metu ekrane gali būti ne daugiau 3 kąsnelių.** Kairėje viršuje matyti 3 vietos; kol jos užimtos,
+naujas kąsnelis neiškrenta (skydelis sumirksi raudonai, prie rankos pasirodo ⏳). Kąsnelis ant dugno
+ištirpsta po ~14 s. Užaugusi iki didžiausio dydžio žuvytė sužiba auksinėmis žvaigždutėmis.
 
-**Misija (prasideda automatiškai):** akvariume iš pradžių tik viena mažylė.
-1. 🐣 **Išmaitink mažylę.** Užaugusi ji padeda 3 ikrelius. **🦀 Apsaugok ikrelius:** 22 s į juos
-   lenda krabai ir bando nusinešti. Mojuok ranka šalia krabo, ir jis pabėgs (nešamą ikrelį paleis).
-   Išsirita tiek mažylių, kiek ikrelių išsaugota (bent 1).
-2. 🐟 **Užaugink 3 mažylius.** Ant smėlio stovi užrakinta lobio skrynia. Kai visi užauga, ji atsidaro
-   ir iš jos išplaukia auksinė žuvytė.
-3. ⭐ **Užaugink auksinę žuvytę.** Ji labai drovi, todėl ranką reikia judinti lėtai. Užaugusi ji gauna karūną.
-   Tada pasirodo vaivorykštė, visos žuvytės šoka ratu, ir prasideda laisvas žaidimas.
+**Misija – 5 lygiai (prasideda automatiškai):**
+1. 🐣 **Išmaitink mažylę** (~22 kąsneliai).
+2. 🥚 **Apsaugok ikrelius:** 30 s į juos lenda 7 krabai ir bando nusinešti. Mojuok ranka šalia krabo,
+   ir jis pabėgs (nešamą ikrelį paleis). Išsirita tiek mažylių, kiek ikrelių išsaugota (bent 1).
+3. 🐟 **Užaugink mažylius** (~25 kąsnelius kiekvienam). Kai visi užauga, atsidaro lobio skrynia.
+4. ⭐ **Auksinė žuvytė** (~29 kąsneliai). Ji drovi, ranką reikia judinti lėtai. Ryklys taikosi būtent į ją.
+5. 👑 **Ryklių karalius:** didelis ryklys su karūna, jį reikia išvyti 3 kartus. Tada pasirodo vaivorykštė,
+   visos žuvytės šoka ratu, ir prasideda laisvas žaidimas.
 
-Viršuje esantis skydelis rodo lygį, žvaigždutes, didelį skaičių **🍤 N – kiek dar kąsnelių iki kito lygio**
-ir bendrą lygio juostą. Virš kiekvienos auginamos žuvytės yra jos augimo juostelė.
+Viršuje esantis skydelis rodo lygį ir jo pavadinimą, 5 žvaigždutes ir didelį skaičių: **🍤 N** (kiek dar
+kąsnelių iki kito lygio), **⏱** (ikrelių lygyje) arba **x/3** (karaliaus lygyje). Po skaičiumi yra bendra
+lygio juosta, o virš kiekvienos auginamos žuvytės – jos augimo juostelė.
 Įveikus lygį, žaidimas **4 s sustoja**: ekranas pritemsta, pasirodo užrašas „N LYGIS ĮVEIKTAS!“,
-žvaigždutės ir tai, kas laukia toliau.
-Suaugusios žuvytės būna sočios ir maistą palieka mažyliams. Visa misija – ~100 maitinimo gestų (dviem vaikams ~5 min.).
+žvaigždutės ir tai, kas laukia toliau. Visa misija trunka apie 10–15 min.
 Jei 2 min niekas nežaidžia, misija prasideda iš naujo. Ją taip pat galima paleisti iš naujo telefono
 mygtuku **🔄 Nauja misija** arba TV klavišu `n`. Klavišas `v` įjungia laisvą žaidimą su visomis žuvytėmis.
 
-**🦈 Ryklys:** nuo 2 misijos lygio (ir laisvame žaidime) pirmą kartą po 15 s, vėliau kas 30–45 s.
-3 lygyje ryklys taikosi į auksinę žuvytę. Prieš tai skamba
-„dun-dun“, pasirodo užrašas „Ryklys artėja!“ ir peleko šešėliai kraštuose. Ryklys nebaisus: žuvyčių neėda,
-bet jos išsigąsta ir bėga, o ryklys vagia maistą. Vaikai jį išvaro **mojuodami ranka šalia jo**: virš ryklio
-mažėja juostelė, o kai ji baigiasi, ryklys nuplaukia. Už tai visos žuvytės paauga, o skaitiklis
-„🦈 išvyta“ padidėja. Jei per 35 s ryklio neišvaro, jis nuplaukia pats. Iškviesti: telefono mygtukas 🦈
-arba TV klavišas `k`.
+**🦀 Krabai:** kiekviename auginimo lygyje (ir laisvame žaidime) pirmą kartą po 15 s, vėliau kas 22–32 s
+smėliu atropoja krabas (nuo 3 lygio kartais du). Jis ėda ant dugno nukritusį maistą. Virš jo matyti juostelė
+ir laikrodis: jei per 14 s krabo neišvaro, jis **įgnybia** didžiausią auginamą žuvytę, ir ji sumažėja.
+
+**🦈 Ryklys:** nuo 3 lygio (ir laisvame žaidime) pirmą kartą po 15 s, vėliau kas 30–45 s. Prieš tai skamba
+„dun-dun“, pasirodo užrašas „Ryklys artėja!“. Ryklys vagia maistą, o žuvytės nuo jo bėga. Vaikai jį išvaro
+**mojuodami ranka šalia jo**: mažėja juostelė virš ryklio. Šalia jos rodomas laikmatis **⏱ 25**.
+Jei per 25 s ryklio neišvaro, jis **išvaiko žuvytes, ir lygis prasideda iš naujo** (auginamos žuvytės vėl mažytės).
+Išvijus visos žuvytės paauga, o skaitiklis „🦈 išvyta“ padidėja. Iškviesti: telefono mygtukas 🦈 arba TV klavišas `k`.
+
+**🎁 Bonusai:** kas ~20–30 s iš dugno kyla didelis švytintis burbulas. Paliesk jį ranka, kol neišplaukė:
+- 🎁 **dovana** – auginamos žuvytės paauga;
+- 🌟 **auksinis maistas** – iš viršaus krenta 6 auksiniai kąsneliai (į 3 kąsnelių ribą neįskaičiuojami, augina dvigubai);
+- 🛡️ **apsauga** – 20 s jokių plėšrūnų (esami iškart pabėga; ikrelių lygyje būna tik šis bonusas).
+
+TV klavišai bandymams: `c` – krabas, `b` – bonusas, `k` – ryklys.
 
 **Du vaikai kartu:** telefonas mato iki 4 rankų. Kiekviena ranka TV ekrane švyti savo spalva
 (mėlyna, geltona, žalia, raudona) – spalvotas diskas su ✋ ir uodegėle; maistas tos pačios spalvos.
@@ -149,5 +159,8 @@ node test/calib.test.mjs
 |---|---|
 | `tv.html`, `js/aquarium.js` | akvariumas: fonas, jūržolės, žuvytės (elgsena), burbulai, žymekliai, ryšys |
 | `phone.html`, `js/phone.js` | kamera, MediaPipe, kalibravimas (auto/rankinis), siuntimas į TV |
+| `js/mission.js` | 5 lygių misija, lygio pauzė, skydelis |
+| `js/shark.js`, `js/crabs.js` | plėšrūnai: ryklys (ir karalius), krabai |
+| `js/bonus.js` | bonusų burbulai |
 | `js/calib.js` | homografija, rožinių žymeklių paieška, rankos atvirumas (be DOM, testuojama node) |
 | `test/calib.test.mjs` | testai |

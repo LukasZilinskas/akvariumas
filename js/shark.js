@@ -1,29 +1,33 @@
 // Ryklys: kartas nuo karto atplaukia, žuvytės slepiasi, ryklys vagia maistą.
 // Vaikai jį išvaro mojuodami rankomis šalia jo (du vaikai kartu – greičiau).
-// Animacinis ir nebaisus: žuvyčių neėda, tik gąsdina. Spalvos be rožinės (kalibravimo žymekliai).
+// Jei per STAY s neišvejamas – išvaiko žuvytes (misijos lygis iš naujo).
+// Ryklių karalius (5 lygis) didesnis ir stipresnis. Spalvos be rožinės (kalibravimo žymekliai).
 
 const FIRST_DELAY = 15; // s nuo 2 misijos lygio pradžios (arba laisvo žaidimo)
 const NEXT_DELAY = [30, 45]; // s tarp apsilankymų (dažnai – kad reikėtų ginti)
-const STAY = 35; // s, po kiek ryklys pats nuplaukia (jei neišvytas)
+const STAY = 25; // s, per kiek reikia išvyti (kitaip išvaiko žuvytes)
+const BOSS_STAY = 30;
 
 export function createShark(w) {
   const s = {
     state: 'idle', timer: FIRST_DELAY, armed: false, count: 0,
     x: 0, y: 0, vx: 0, vy: 0, dir: 1, angle: 0, phase: 0,
-    hp: 1, hurt: 0, stay: 0, target: null, chomp: 0,
+    hp: 1, hurt: 0, stay: 0, target: null, chomp: 0, boss: false,
   };
 
-  const len = () => 0.3 * w.S;
+  const len = () => (s.boss ? 0.42 : 0.3) * w.S;
 
-  function summon() {
+  function summon(opts = {}) {
     if (s.state !== 'idle') return;
+    s.boss = !!opts.boss;
     s.state = 'warn'; s.timer = 2.5;
-    w.banner('⚠️ Ryklys artėja!', 'Pamojuok ranka ir išvyk jį!', 3);
+    if (s.boss) w.banner('👑 Ryklių karalius atplaukia!', 'Visi kartu mojuokite šalia jo!', 3);
+    else w.banner('⚠️ Ryklys artėja!', `Išvykite jį per ${STAY} s, kitaip išvaikys žuvytes!`, 3);
     dunDun();
   }
 
   function enter() {
-    s.state = 'in'; s.stay = STAY; s.hp = 1; s.hurt = 0;
+    s.state = 'in'; s.stay = s.boss ? BOSS_STAY : STAY; s.hp = 1; s.hurt = 0;
     s.dir = Math.random() < 0.5 ? 1 : -1;
     s.x = s.dir > 0 ? -len() : w.W + len();
     s.y = w.rand(0.3, 0.6) * w.H;
@@ -33,16 +37,25 @@ export function createShark(w) {
   function leave(chased) {
     if (chased) {
       s.state = 'flee'; s.count++;
-      w.banner('🦈💨 Ryklys išvytas!', 'Šaunuoliai! Žuvytės džiaugiasi ir paauga ⭐', 4);
       w.sparkle(s.x, s.y);
       whoosh();
-      // atlygis: visos žuvytės (ypač mažyliai) truputį paauga
-      for (const f of w.fishes) if (!f.sp.school) f.sizeTarget = Math.min(w.maxSize(), f.sizeTarget + 0.1);
+      if (!s.boss) {
+        w.banner('🦈💨 Ryklys išvytas!', 'Šaunuoliai! Žuvytės džiaugiasi ir paauga ⭐', 4);
+        // atlygis: visos žuvytės (ypač mažyliai) truputį paauga
+        for (const f of w.fishes) if (!f.sp.school) f.sizeTarget = Math.min(w.maxSize(), f.sizeTarget + 0.1);
+      }
+      w.onChased(s.boss);
     } else {
       s.state = 'bored';
     }
     const away = s.x < w.W / 2 ? -1 : 1;
     s.vx = away * (chased ? 0.9 : 0.2) * w.S; s.vy = chased ? -0.05 * w.S : 0;
+  }
+
+  // skydas (bonusas): ryklys iškart nuplaukia
+  function repel() {
+    if (s.state === 'in') leave(true);
+    else if (s.state === 'warn') { s.state = 'idle'; s.timer = NEXT_DELAY[0]; }
   }
 
   function update(dt, t) {
@@ -65,7 +78,12 @@ export function createShark(w) {
     if (s.state === 'in') {
       if (!w.calm()) { leave(false); return; } // ikreliai, lobis ar šventė – ryklys netrukdo
       s.stay -= dt;
-      if (s.stay <= 0) { leave(false); w.banner('🦈 Ryklys nuplaukė…', 'Kitą kartą išvyk jį greičiau!', 3); return; }
+      if (s.stay <= 0) { // neišvytas: perplaukia per žuvytes ir jas išvaiko
+        leave(false);
+        s.vx = Math.sign(w.W / 2 - s.x || 1) * 0.5 * w.S; // per visą ekraną
+        w.onWon(s.boss);
+        return;
+      }
 
       // rankos: mojavimas šalia ryklio jį „gąsdina“ ir atstumia
       let hit = false;
@@ -74,7 +92,7 @@ export function createShark(w) {
         const d = bodyDist(h.x, h.y);
         if (d < 0.12 * w.S) {
           const waving = h.speed > 0.45 * w.S;
-          const dmg = waving ? 0.2 : 0.04; // per sekundę: viena ranka ~5 s, dvi ~2,5 s (vaikai dažnai prašauna)
+          const dmg = (waving ? 0.2 : 0.04) * (s.boss ? 0.55 : 1); // viena ranka ~5 s, dvi ~2,5 s; karalius ~2x ilgiau
           s.hp -= dmg * dt;
           if (waving) {
             hit = true;
@@ -93,7 +111,7 @@ export function createShark(w) {
         const d = Math.hypot(fd.x - s.x, fd.y - s.y);
         if (d < best) { best = d; tx = fd.x; ty = fd.y; }
       }
-      const prey = w.prey && w.prey(); // 3 lygyje ryklys taikosi į auksinę žuvytę
+      const prey = w.prey && w.prey(); // 4 lygyje ryklys taikosi į auksinę žuvytę
       if (best >= 0.35 * w.S && prey) { tx = prey.x; ty = prey.y; }
       else if (best >= 0.35 * w.S) {
         const fs = w.fishes.filter((f) => !f.sp.school);
@@ -216,6 +234,12 @@ export function createShark(w) {
     if (s.state === 'flee' || s.hurt > 0) { ctx.moveTo(ex - er, ey - er * 1.7); ctx.lineTo(ex + er, ey - er * 1.1); }
     else { ctx.moveTo(ex - er, ey - er * 1.1); ctx.lineTo(ex + er, ey - er * 1.7); }
     ctx.stroke();
+    if (s.boss) { // karūna
+      ctx.fillStyle = '#ffd34a'; ctx.strokeStyle = '#a87a00'; ctx.lineWidth = Math.max(2, L * 0.008);
+      ctx.beginPath(); ctx.moveTo(0.12 * L, -0.15 * L); ctx.lineTo(0.12 * L, -0.25 * L); ctx.lineTo(0.17 * L, -0.19 * L);
+      ctx.lineTo(0.22 * L, -0.27 * L); ctx.lineTo(0.27 * L, -0.19 * L); ctx.lineTo(0.32 * L, -0.25 * L); ctx.lineTo(0.32 * L, -0.13 * L);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
     ctx.restore();
 
     // „pyktis“ – kiek dar liko išvyti
@@ -226,7 +250,14 @@ export function createShark(w) {
       rr(ctx, bx, by, Math.max(bh, bw * s.hp), bh, bh / 2); ctx.fill();
       ctx.font = `${Math.round(bh * 1.6)}px "Segoe UI Emoji","Apple Color Emoji",sans-serif`;
       ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      ctx.fillText('🦈', bx - 8, by + bh / 2);
+      ctx.fillText(s.boss ? '👑' : '🦈', bx - 8, by + bh / 2);
+      // laikmatis: kiek liko laiko išvyti
+      const left = Math.ceil(Math.max(0, s.stay));
+      ctx.textAlign = 'left';
+      ctx.font = `bold ${Math.round(bh * 1.7)}px system-ui, "Segoe UI Emoji", sans-serif`;
+      ctx.lineWidth = 0.006 * w.S; ctx.strokeStyle = 'rgba(10,30,50,0.8)';
+      ctx.fillStyle = left <= 8 ? `rgb(255,${Math.round(90 + 80 * Math.sin(t * 10))},60)` : '#fff';
+      ctx.strokeText(`⏱ ${left}`, bx + bw + 10, by + bh / 2); ctx.fillText(`⏱ ${left}`, bx + bw + 10, by + bh / 2);
     }
   }
 
@@ -237,7 +268,7 @@ export function createShark(w) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     ctx.lineWidth = 0.006 * w.S; ctx.strokeStyle = 'rgba(10,50,90,0.7)'; ctx.fillStyle = '#fff';
     const txt = `🦈 išvyta: ${s.count}`;
-    ctx.strokeText(txt, w.W / 2, 0.13 * w.S); ctx.fillText(txt, w.W / 2, 0.13 * w.S);
+    ctx.strokeText(txt, w.W / 2, 0.165 * w.S); ctx.fillText(txt, w.W / 2, 0.165 * w.S);
   }
 
   function rr(ctx, x, y, w2, h, r) {
@@ -261,7 +292,7 @@ export function createShark(w) {
   function bonk() { tone(160, 0, 0.12, 'square', 0.08); }
   function whoosh() { for (let i = 0; i < 6; i++) tone(300 + i * 120, i * 0.04, 0.12, 'triangle', 0.08); }
 
-  function reset() { Object.assign(s, { state: 'idle', armed: false, timer: FIRST_DELAY }); }
+  function reset() { Object.assign(s, { state: 'idle', armed: false, timer: FIRST_DELAY, boss: false }); }
 
-  return Object.assign(s, { update, draw, drawUI, summon, threat, reset });
+  return Object.assign(s, { update, draw, drawUI, summon, threat, reset, repel });
 }

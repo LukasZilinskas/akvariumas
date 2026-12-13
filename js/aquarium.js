@@ -1,7 +1,9 @@
 // Akvariumas (TV puslapis): piešimas, žuvyčių elgsena, rankų priėmimas iš telefono.
 /* global Peer, qrcode */
-import { createMission, GROWN } from './mission.js?v=12';
-import { createShark } from './shark.js?v=11';
+import { createMission, GROWN } from './mission.js?v=13';
+import { createShark } from './shark.js?v=13';
+import { createCrabs } from './crabs.js?v=13';
+import { createBonuses } from './bonus.js?v=13';
 
 const canvas = document.getElementById('tank');
 const ctx = canvas.getContext('2d');
@@ -18,6 +20,25 @@ let audio = null;
 function initAudio() {
   if (audio) return;
   try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch { audio = null; }
+}
+// liūdnas garsas: plėšrūnas laimėjo
+function sad() {
+  if (!audio) return;
+  const t = audio.currentTime;
+  [520, 440, 330].forEach((f, i) => {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t + i * 0.22); g.gain.exponentialRampToValueAtTime(0.15, t + i * 0.22 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.22 + 0.3);
+    o.connect(g).connect(audio.destination); o.start(t + i * 0.22); o.stop(t + i * 0.22 + 0.32);
+  });
+}
+function buzz() {
+  if (!audio) return;
+  const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+  o.type = 'square'; o.frequency.value = 140;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.16);
 }
 function pop(pitch = 1) {
   if (!audio) return;
@@ -465,19 +486,72 @@ function drawFish(f) {
 
 // ---------- Maistas ----------
 const foods = [];
-function dropFood(x, y, colorIdx) {
-  if (foods.length > 60) return;
+// Vienu metu ekrane ne daugiau MAX_FOOD kąsnelių: naujas iškrenta tik kai suėdamas senas
+// (arba kai jį suėda krabas / ryklys, ar jis ištirpsta ant dugno).
+const MAX_FOOD = 3;
+let foodDenied = -9;
+const normalFood = () => foods.reduce((a, f) => a + (f.bonus ? 0 : 1), 0);
+function dropFood(x, y, colorIdx, hand) {
+  if (normalFood() >= MAX_FOOD) {
+    const t = performance.now() / 1000;
+    foodDenied = t; if (hand) hand.denied = t;
+    buzz();
+    return false;
+  }
   const c = HAND_COLORS[colorIdx] || HAND_COLORS[0];
-  // vienas gestas = vienas kąsnelis (kad maitinimas truktų ilgiau ir kiekvienas kąsnis būtų matomas)
-  foods.push({ x, y, vy: 0.035 * S, r: 0.013 * S, ph: rand(0, 6), life: 25, c });
+  foods.push({ x, y, vy: 0.035 * S, r: 0.013 * S, ph: rand(0, 6), life: 14, c });
   plink();
+  return true;
+}
+// bonusas: auksinių kąsnelių lietus (neįskaičiuojamas į MAX_FOOD, augina dvigubai)
+function goldRain() {
+  for (let i = 0; i < 6; i++) {
+    foods.push({ x: W * (0.15 + 0.7 * (i + rand(0.2, 0.8)) / 6), y: -rand(0, 0.15) * S, vy: 0.07 * S, r: 0.016 * S,
+      ph: rand(0, 6), life: 16, c: '255,215,0', gold: true, bonus: true });
+  }
+  plink();
+}
+// Maisto skydelis kairėje viršuje: 3 kąsnelių vietos; jei bandoma daugiau – sumirksi raudonai
+function drawFoodHUD(t) {
+  const n = normalFood(), r = 0.018 * S;
+  // kai rodomi kalibravimo žymekliai – skydelis po kairiuoju viršutiniu žymekliu
+  const mk = settings.markers && markerRects[0] ? markerRects[0].y + markerRects[0].s : 0;
+  const x0 = 0.03 * S, y0 = 0.05 * S + mk;
+  const flash = t - foodDenied < 0.8;
+  ctx.fillStyle = flash ? `rgba(255,80,60,${0.6 + 0.3 * Math.sin(t * 25)})` : 'rgba(255,255,255,0.75)';
+  roundRect(x0 - 0.012 * S, y0 - 0.035 * S, 0.19 * S, 0.07 * S, 0.02 * S); ctx.fill();
+  ctx.font = `${Math.round(0.015 * S)}px system-ui, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#1b2b44'; ctx.fillText(flash ? 'Palauk, kol suės!' : 'Maistas', x0, y0 - 0.017 * S);
+  for (let i = 0; i < MAX_FOOD; i++) {
+    const cx = x0 + r + i * r * 2.8, cy = y0 + 0.012 * S;
+    const free = i < MAX_FOOD - n;
+    ctx.fillStyle = free ? '#ffb020' : 'rgba(27,43,68,0.2)';
+    ctx.beginPath(); ctx.arc(cx, cy, r * 0.75, 0, 7); ctx.fill();
+    if (free) { ctx.strokeStyle = 'rgba(90,50,20,0.6)'; ctx.lineWidth = 1.5; ctx.stroke(); }
+  }
+  if (t < shieldUntil) {
+    ctx.font = `bold ${Math.round(0.03 * S)}px system-ui, "Segoe UI Emoji", sans-serif`;
+    ctx.lineWidth = 0.006 * S; ctx.strokeStyle = 'rgba(10,50,90,0.7)'; ctx.fillStyle = '#bfeaff';
+    const txt = `🛡️ ${Math.ceil(shieldUntil - t)} s`;
+    ctx.strokeText(txt, x0, y0 + 0.07 * S); ctx.fillText(txt, x0, y0 + 0.07 * S);
+  }
+}
+// skydas: melsvas švytėjimas ekrano kraštuose
+let shieldUntil = 0;
+const shielded = () => performance.now() / 1000 < shieldUntil;
+function drawShield(t) {
+  if (!shielded()) return;
+  const a = Math.min(1, shieldUntil - t) * (0.35 + 0.1 * Math.sin(t * 3));
+  const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.65);
+  g.addColorStop(0, 'rgba(90,200,255,0)'); g.addColorStop(1, `rgba(90,200,255,${a})`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 }
 function updateFood(dt, t) {
   const floor = H * 0.85;
   for (let i = foods.length - 1; i >= 0; i--) {
     const fd = foods[i];
     if (fd.y < floor) { fd.y += fd.vy * dt; fd.x += Math.sin(t * 2 + fd.ph) * 0.01 * S * dt; }
-    fd.life -= dt;
+    if (fd.y >= floor || !fd.bonus) fd.life -= dt;
     if (fd.life <= 0) foods.splice(i, 1);
   }
 }
@@ -486,7 +560,7 @@ function drawFood() {
     const a = Math.min(1, fd.life / 2);
     ctx.fillStyle = `rgba(${fd.c},${a})`;
     ctx.beginPath(); ctx.arc(fd.x, fd.y, fd.r, 0, 7); ctx.fill();
-    ctx.strokeStyle = `rgba(90,50,20,${0.6 * a})`; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.strokeStyle = fd.gold ? `rgba(255,255,255,${0.9 * a})` : `rgba(90,50,20,${0.6 * a})`; ctx.lineWidth = fd.gold ? 2.5 : 1.5; ctx.stroke();
   }
 }
 function eat(f, fd) {
@@ -497,7 +571,7 @@ function eat(f, fd) {
   f.eaten++;
   const cap = mission.maxSize();
   const wasMax = f.sizeTarget >= cap;
-  f.sizeTarget = Math.min(cap, f.sizeTarget + (f.sp.school ? 0.05 : mission.bite(f)));
+  f.sizeTarget = Math.min(cap, f.sizeTarget + (f.sp.school ? 0.05 : mission.bite(f) * (fd.gold ? 2 : 1)));
   for (let k = 0; k < 4; k++) particles.push({ x: fd.x, y: fd.y, vx: rand(-1, 1) * 0.04 * S, vy: rand(-1, 0) * 0.04 * S, life: 0.35, r: fd.r * 0.4 });
   pop(0.7);
   if (!wasMax && f.sizeTarget >= cap) sparkle(f.x, f.y);
@@ -609,7 +683,7 @@ function feedHand(key, u, v, tu, tv, open, t, cursor = false, colorHint = null) 
   // Gestas „pabarstyti“: suspausti kumštį ir atgniaužti -> iš delno pabyra maisto.
   if (open < FIST) { if (h.closedSince == null) h.closedSince = t; }
   else if (open > OPEN && h.closedSince != null) {
-    if (t - h.closedSince > 0.1 && t - h.lastDrop > 0.5) { dropFood(h.x, h.y, h.color); h.lastDrop = t; }
+    if (t - h.closedSince > 0.1 && t - h.lastDrop > 0.5) { dropFood(h.x, h.y, h.color, h); h.lastDrop = t; }
     h.closedSince = null;
   }
   if (h.speed > 1.1 * S && (!h.lastRing || t - h.lastRing > 0.25)) { h.rings.push({ x, y, t }); h.lastRing = t; }
@@ -652,6 +726,11 @@ function drawHands(t) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(h.open < FIST ? '✊' : '✋', h.x, h.y);
     }
+    if (h.denied && t - h.denied < 0.9) { // maisto jau 3 – palauk
+      ctx.font = `${Math.round(r * 0.6)}px "Segoe UI Emoji","Apple Color Emoji",sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('⏳', h.x + r * 0.6, h.y - r * 0.6 - (t - h.denied) * r * 0.4);
+    }
   }
 }
 
@@ -677,6 +756,10 @@ const mission = createMission({
   fishes, particles, makeFish, drawFish, pop, plink, sparkle, burst, rand,
   hands: () => hands.values(),
   anyHand: () => [...hands.values()].some((h) => h.visible),
+  crabs: () => crabs,
+  sharkIdle: () => shark.state === 'idle',
+  summonBoss: () => shark.summon({ boss: true }),
+  sad,
 });
 
 // ---------- Ryklys ----------
@@ -688,11 +771,49 @@ const shark = createShark({
   maxSize: () => mission.maxSize(),
   audio: () => audio,
   // savaime atplaukia nuo 2 misijos lygio arba laisvame žaidime
-  allowed: () => mission.phase === 'free' || (mission.phase === 'play' && mission.level >= 2),
-  calm: () => mission.phase === 'play' || mission.phase === 'free',
-  prey: () => (mission.level === 3 && mission.phase === 'play' ? mission.goal[0] : null),
+  // savaime atplaukia nuo 3 lygio ir laisvame žaidime; 5 lygyje karalių kviečia misija
+  allowed: () => !shielded() && (mission.phase === 'free' || (mission.phase === 'play' && mission.level >= 3)),
+  calm: () => mission.phase === 'play' || mission.phase === 'free' || mission.phase === 'boss',
+  prey: () => (mission.level === 4 && mission.phase === 'play' ? mission.goal[0] : null),
+  onChased: (boss) => mission.sharkChased(boss),
+  onWon: (boss) => mission.sharkWon(boss),
 });
-function newMission() { mission.start(); shark.reset(); }
+
+// ---------- Krabai ----------
+const crabs = createCrabs({
+  get W() { return W; }, get H() { return H; }, get S() { return S; },
+  foods, rand, pop, sparkle,
+  hands: () => hands.values(),
+  banner: (...a) => mission.banner(...a),
+  eggs: () => mission.eggs,
+  level: () => mission.level,
+  shielded,
+  // reidai: kiekviename auginimo lygyje ir laisvame žaidime, bet ne kartu su rykliu
+  raidAllowed: () => (mission.phase === 'play' || mission.phase === 'free') && shark.state === 'idle',
+  onPinch: (k) => mission.pinch(k),
+});
+
+// ---------- Bonusai ----------
+const bonuses = createBonuses({
+  get W() { return W; }, get H() { return H; }, get S() { return S; },
+  rand, sparkle, burst,
+  hands: () => hands.values(),
+  banner: (...a) => mission.banner(...a),
+  bonusKinds: () => mission.phase === 'play' ? ['grow', 'rain', 'shield']
+    : mission.phase === 'eggs' ? ['shield']
+    : mission.phase === 'free' ? ['grow', 'rain', 'shield'] : [],
+  apply(kind) {
+    if (kind === 'grow') {
+      const pool = mission.active && mission.phase === 'play' ? mission.goal : fishes.filter((f) => !f.sp.school);
+      for (const f of pool) { f.sizeTarget = Math.min(mission.maxSize(), f.sizeTarget + 0.12); sparkle(f.x, f.y); }
+    } else if (kind === 'rain') goldRain();
+    else if (kind === 'shield') {
+      shieldUntil = performance.now() / 1000 + 20;
+      shark.repel(); crabs.fleeAll();
+    }
+  },
+});
+function newMission() { shieldUntil = 0; foods.length = 0; bonuses.reset(); mission.start(); shark.reset(); }
 
 // ---------- Ciklas ----------
 let lastT = performance.now() / 1000;
@@ -708,18 +829,22 @@ function frame(nowMs) {
   updateBubbles(dt, t);
   if (!frozen) updateFood(dt, t);
   mission.update(dt, t);
-  if (!frozen) shark.update(dt, t);
+  if (!frozen) { shark.update(dt, t); crabs.update(dt, t); bonuses.update(dt, t); }
 
   ctx.drawImage(bg, 0, 0, W, H);
   drawRays(t);
   drawWeeds(t);
   mission.drawWorld(ctx, t);
+  crabs.draw(ctx, t);
   const sorted = fishes.slice().sort((a, b) => a.len * a.size - b.len * b.size);
   drawFood();
   for (const f of sorted) drawFish(f);
   shark.draw(ctx, t);
+  bonuses.draw(ctx, t);
+  drawShield(t);
   drawBubbles();
   drawHands(t);
+  drawFoodHUD(t);
   mission.drawUI(ctx, t);
   shark.drawUI(ctx);
   drawMarkers();
@@ -823,7 +948,7 @@ document.getElementById('miniQr').addEventListener('click', () => overlay.classL
 document.getElementById('closeOverlay').addEventListener('click', () => { initAudio(); overlay.classList.add('hidden'); });
 window.addEventListener('pointerdown', (e) => {
   initAudio();
-  if (e.target === canvas) dropFood(e.clientX, e.clientY, hands.get('pele')?.color ?? 0);
+  if (e.target === canvas) dropFood(e.clientX, e.clientY, hands.get('pele')?.color ?? 0, hands.get('pele'));
 });
 window.addEventListener('keydown', (e) => {
   initAudio();
@@ -833,6 +958,8 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'd') settings.debug = !settings.debug;
   if (e.key === 'r') for (const f of fishes) f.sizeTarget = 1;
   if (e.key === 'n') newMission(); // nauja misija
+  if (e.key === 'c') crabs.spawn('raid'); // atkviesti krabą
+  if (e.key === 'b') bonuses.spawn(); // bonuso burbulas
   if (e.key === 'k') shark.summon(); // iškviesti ryklį
   if (e.key === 'v') { populate(); mission.freePlay(); } // laisvas žaidimas be misijos
   if (e.key === 'q') overlay.classList.toggle('hidden');
@@ -849,6 +976,6 @@ resize();
 mission.start();
 setStatus();
 requestAnimationFrame(frame);
-window.__akv = { hands, fishes, mission, shark }; // derinimui naršyklės konsolėje
+window.__akv = { hands, fishes, mission, shark, crabs, bonuses, foods }; // derinimui naršyklės konsolėje
 if (typeof Peer === 'function') startPeer();
 else document.getElementById('qrHint').textContent = 'Nepavyko įkelti PeerJS (reikia interneto).';

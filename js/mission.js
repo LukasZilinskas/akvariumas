@@ -1,29 +1,35 @@
-// Misija: prasideda nuo vienos mažylės ir kiekvienas užaugimas atveria kažką naujo.
-//  1. Išmaitink mažylę  -> ji padeda ikrelių; krabai bando juos pavogti – vaikai saugo, kol išsirita
-//  2. Užaugink 3 mažylius -> atsidaro lobio skrynia, iš jos išplaukia auksinė žuvytė
-//  3. Užaugink auksinę (drovi!) -> vaivorykštė, žuvyčių šokis, fejerverkai -> laisvas žaidimas
+// Misija iš 5 lygių; kiekvienas užaugimas atveria kažką naujo, plėšrūnai trukdo.
+//  1. 🐣 Išmaitink mažylę (ateina krabai ir ėda maistą / gnybia)
+//  2. 🥚 Apsaugok ikrelius nuo krabų, kol išsiris
+//  3. 🐟 Užaugink mažylius (atplaukia ryklys; neišvijus – lygis iš naujo)
+//  4. ⭐ Auksinė žuvytė iš lobio skrynios (ryklys taikosi į ją)
+//  5. 👑 Ryklių karalius – išvykite jį 3 kartus -> šventė -> laisvas žaidimas
 // Rožinės/violetinės spalvos čia nenaudojamos: kamera jas palaikytų kalibravimo žymekliais.
 
 export const BABY = 0.45; // naujagimio dydis
 export const GROWN = 1.3; // „užaugo“
-// Kiek paauga nuo vieno kąsnio. Vienas gestas = 1 kąsnelis:
-// 1 lygis ~17 kąsnių, 2 lygis ~21 kiekvienam iš 3 mažylių, 3 lygis ~24 (iš viso ~100 gestų, 2 vaikams ~5 min)
-const BITE = { 1: 0.05, 2: 0.04, 3: 0.035 };
+// Kiek paauga nuo vieno kąsnio (vienas gestas = 1 kąsnelis, ekrane ne daugiau 3 vienu metu):
+// 1 lygis ~22, 3 lygis ~25 kiekvienam mažyliui, 4 lygis ~29 kąsniai
+const BITE = { 1: 0.04, 3: 0.035, 4: 0.03 };
+export const LEVELS = 5;
 const LEVELUP = 4; // s – žaidimas sustoja ir rodo „Lygis įveiktas“
-const HATCH = 22; // s – kiek laiko saugoti ikrelius
-const CRAB_TIMES = [1.5, 6, 10.5, 15]; // kada ateina krabai (s nuo ikrelių padėjimo)
+const HATCH = 30; // s – kiek laiko saugoti ikrelius
+const EGG_CRABS = [1.5, 5, 8.5, 12, 15.5, 19, 22.5]; // kada ateina krabai (s nuo ikrelių padėjimo)
+const BOSS_HITS = 3; // kiek kartų išvyti ryklių karalių
+const TITLES = { 1: 'Išmaitink mažylę', 2: 'Apsaugok ikrelius', 3: 'Užaugink mažylius', 4: 'Auksinė žuvytė', 5: 'Ryklių karalius' };
 
 export function createMission(w) {
   const m = {
     active: true, done: false, level: 0, phase: 'play', timer: 0,
     goal: [], eggs: [], chest: null, msg: null, party: 0, stars: 0, lastHand: 0, dance: 0,
-    crabs: [], crabPlan: [], eggT: 0, levelTotal: 1, lvlT: 0, after: null, nextText: '',
+    eggPlan: [], eggT: 0, levelTotal: 1, lvlT: 0, after: null, nextText: '', bossHits: 0, saved: 0,
   };
 
   function banner(text, sub = '', dur = 4) { m.msg = { text, sub, t0: performance.now() / 1000, dur }; }
 
   function start() {
     w.fishes.length = 0;
+    w.crabs().clear();
     for (let i = 0; i < 12; i++) {
       const n = w.makeFish('neon');
       n.x = w.W * 0.3 + w.rand(-40, 40); n.y = w.H * 0.4 + w.rand(-30, 30);
@@ -31,13 +37,14 @@ export function createMission(w) {
     }
     const baby = w.makeFish('clown', { size: BABY, x: w.W * 0.5, y: w.H * 0.45 });
     w.fishes.push(baby);
-    Object.assign(m, { active: true, done: false, level: 1, phase: 'play', goal: [baby], eggs: [], chest: null, stars: 0, party: 0, dance: 0, crabs: [] });
+    Object.assign(m, { active: true, done: false, level: 1, phase: 'play', goal: [baby], eggs: [], chest: null,
+      stars: 0, party: 0, dance: 0, bossHits: 0 });
     m.levelTotal = remaining();
-    banner('🐣 Išmaitink mažylę!', 'Suspausk kumštį ir atgniaužk – pabirs maisto');
+    banner('🐣 Išmaitink mažylę!', 'Suspausk kumštį ir atgniaužk – iškris kąsnelis');
   }
 
   function freePlay() {
-    m.active = false; m.done = true; m.phase = 'free'; m.chest = m.chest || null;
+    m.active = false; m.done = true; m.phase = 'free';
   }
 
   const grown = (f) => f.sizeTarget >= GROWN - 1e-6 && f.size >= GROWN - 0.03;
@@ -51,8 +58,8 @@ export function createMission(w) {
     if (m.phase === 'play' && m.active && m.goal.length && m.goal.every(grown)) {
       const parent = m.goal[0];
       if (m.level === 1) levelUp(() => layEggs(parent), 'Toliau: 🥚 apsaugok ikrelius nuo krabų! 🦀');
-      else if (m.level === 2) levelUp(openChest, 'Toliau: 🎁 lobio skrynia!');
-      else if (m.level === 3) levelUp(startParty, 'Visos misijos įveiktos!');
+      else if (m.level === 3) levelUp(openChest, 'Toliau: 🎁 lobio skrynia! Saugokite auksinę nuo ryklio');
+      else if (m.level === 4) levelUp(startBoss, `Toliau: 👑 ryklių karalius! Išvykite jį ${BOSS_HITS} kartus`);
     }
     if (m.phase === 'levelup') {
       m.lvlT += dt;
@@ -62,10 +69,6 @@ export function createMission(w) {
     }
 
     if (m.phase === 'eggs') updateEggs(dt, t);
-    else if (m.crabs.length) { // po išsiritimo likę krabai bėga lauk
-      for (const c of m.crabs) { c.ph += dt * 10; c.x += c.side * 0.45 * w.S * dt; }
-      m.crabs = m.crabs.filter((c) => c.x > -0.1 * w.S && c.x < w.W + 0.1 * w.S);
-    }
     if (m.phase === 'chest') {
       m.timer -= dt;
       if (Math.random() < dt * 25) {
@@ -73,6 +76,10 @@ export function createMission(w) {
           vx: w.rand(-0.1, 0.1) * w.S, vy: -w.rand(0.15, 0.35) * w.S, life: 1, r: 0.009 * w.S, gold: true });
       }
       if (m.timer <= 0) goldenArrives();
+    }
+    if (m.phase === 'boss') {
+      // karalius grįžta, kol neišvytas BOSS_HITS kartų
+      if (w.sharkIdle()) { m.timer -= dt; if (m.timer <= 0) { m.timer = 4; w.summonBoss(); } }
     }
     if (m.phase === 'party') {
       m.party -= dt; m.dance += dt;
@@ -88,104 +95,63 @@ export function createMission(w) {
   function levelUp(after, nextText) {
     m.stars = m.level; m.phase = 'levelup'; m.lvlT = 0; m.after = after; m.nextText = nextText;
     m.msg = null;
+    w.crabs().fleeAll();
     [1, 1.25, 1.5, 2].forEach((p, i) => setTimeout(() => w.pop(p), i * 160));
   }
   function paused() { return m.phase === 'levelup'; }
 
-  // ---- ikrelių gynyba nuo krabų ----
+  // ---- 2 lygis: ikrelių gynyba nuo krabų ----
   function layEggs(parent) {
-    m.phase = 'eggs'; m.eggT = 0;
+    m.level = 2; m.phase = 'eggs'; m.eggT = 0;
     const nest = Math.max(0.3 * w.W, Math.min(0.7 * w.W, parent.x));
     const kinds = ['tang', 'sun', 'mint'];
     m.eggs = kinds.map((kind, i) => {
       const hx = nest + (i - 1) * 0.04 * w.S, hy = w.H * 0.87;
       return { kind, x: hx, y: Math.min(parent.y, hy), hx, hy, ph: Math.random() * 6, carrier: null, lost: false };
     });
-    m.crabs = [];
-    m.crabPlan = CRAB_TIMES.slice();
+    m.eggPlan = EGG_CRABS.slice();
     banner('🥚 Apsaugok ikrelius!', 'Ateis krabai 🦀 – mojuok ranka šalia jų ir išvyk!', 4);
     w.plink();
   }
 
-  function spawnCrab(i) {
-    const side = i % 2 ? 1 : -1;
-    m.crabs.push({ x: side < 0 ? -0.06 * w.S : w.W + 0.06 * w.S, y: w.H * 0.895, side, state: 'walk',
-      hp: 1, egg: null, hurt: 0, ph: Math.random() * 6 });
-    clack();
-  }
-
   function updateEggs(dt, t) {
     m.eggT += dt;
-    while (m.crabPlan.length && m.eggT >= m.crabPlan[0]) { m.crabPlan.shift(); spawnCrab(m.crabs.length); }
-    const S = w.S;
-    for (const c of m.crabs) {
-      c.ph += dt * 10; c.hurt = Math.max(0, c.hurt - dt);
-      // vaikų rankos: mojavimas šalia krabo jį išvaro
-      if (c.state !== 'flee') {
-        for (const h of w.hands()) {
-          if (!h.visible) continue;
-          const d = Math.hypot(h.x - c.x, h.y - c.y);
-          if (d < 0.13 * S) {
-            const waving = h.speed > 0.4 * S;
-            c.hp -= (waving ? 0.6 : 0.12) * dt;
-            if (waving) { if (c.hurt <= 0) w.pop(0.4); c.hurt = 0.3; c.x += Math.sign(c.x - h.x || c.side) * 0.15 * S * dt; }
-          }
-        }
-        if (c.hp <= 0) {
-          c.state = 'flee';
-          if (c.egg) { c.egg.carrier = null; c.egg = null; }
-          banner('🦀 Krabas išvytas!', '', 1.6);
-          w.sparkle(c.x, c.y - 0.03 * S);
-        }
-      }
-      if (c.state === 'walk') {
-        const free = m.eggs.filter((e) => !e.lost && !e.carrier);
-        if (!free.length) { c.state = 'home'; continue; }
-        const e = free.reduce((a, b) => (Math.abs(b.hx - c.x) < Math.abs(a.hx - c.x) ? b : a));
-        const dx = e.hx - c.x;
-        c.x += Math.sign(dx) * Math.min(Math.abs(dx), 0.12 * S * dt);
-        if (Math.abs(dx) < 0.02 * S && Math.abs(e.y - e.hy) < 0.02 * S) { c.egg = e; e.carrier = c; c.state = 'carry'; clack(); }
-      } else if (c.state === 'carry' || c.state === 'home') {
-        c.x += c.side * 0.12 * S * dt;
-      } else if (c.state === 'flee') {
-        c.x += c.side * 0.45 * S * dt;
-      }
-      if (c.egg) { c.egg.x = c.x; c.egg.y = c.y - 0.04 * S; }
-      if (c.x < -0.1 * S || c.x > w.W + 0.1 * S) {
-        if (c.egg) { c.egg.lost = true; c.egg.carrier = null; banner('😢 Krabas nusinešė ikrelį', 'Saugok likusius!', 2); }
-        c.gone = true;
-      }
+    while (m.eggPlan.length && m.eggT >= m.eggPlan[0]) {
+      m.eggPlan.shift();
+      w.crabs().spawn('egg', (EGG_CRABS.length - m.eggPlan.length) % 2 ? -1 : 1);
     }
-    m.crabs = m.crabs.filter((c) => !c.gone);
     // ikreliai grįžta į lizdą
     for (const e of m.eggs) {
       if (e.carrier || e.lost) continue;
       e.x += (e.hx - e.x) * Math.min(1, dt * 3);
       e.y += (e.hy - e.y) * Math.min(1, dt * 2);
     }
-    if (m.eggT >= HATCH) hatch();
+    if (m.eggT >= HATCH) {
+      w.crabs().fleeAll();
+      m.saved = m.eggs.filter((e) => !e.lost).length;
+      const txt = m.saved ? `Išsaugojote ${m.saved} iš ${m.eggs.length}! ` : 'Vienas ikrelis buvo pasislėpęs! ';
+      levelUp(hatch, txt + 'Toliau: 🐟 užauginkite mažylius');
+    }
   }
 
   function hatch() {
-    for (const c of m.crabs) { c.state = 'flee'; if (c.egg) { c.egg.carrier = null; c.egg = null; } }
     let saved = m.eggs.filter((e) => !e.lost);
-    const all = m.eggs.length;
-    let sub = `Išsaugojote ${saved.length} iš ${all} ikrelių!`;
-    if (!saved.length) { saved = [m.eggs[0]]; saved[0].x = saved[0].hx; saved[0].y = saved[0].hy; sub = 'Vienas ikrelis buvo pasislėpęs po smėliu!'; }
+    if (!saved.length) { saved = [m.eggs[0]]; saved[0].x = saved[0].hx; saved[0].y = saved[0].hy; }
     const babies = saved.map((e) => {
-      const b = w.makeFish(e.kind, { size: BABY, x: e.x, y: e.y - 0.03 * w.S });
+      const b = w.makeFish(e.kind, { size: BABY, x: e.hx, y: e.hy - 0.03 * w.S });
       b.vy = -0.1 * w.S;
       w.fishes.push(b);
-      w.burst(e.x, e.y, 0.02 * w.S);
+      w.burst(e.hx, e.hy, 0.02 * w.S);
       return b;
     });
     w.pop(1.4); setTimeout(() => w.pop(1.7), 120); setTimeout(() => w.pop(2), 240);
     m.eggs = [];
-    m.level = 2; m.phase = 'play'; m.goal = babies; m.levelTotal = remaining();
+    m.level = 3; m.phase = 'play'; m.goal = babies; m.levelTotal = remaining();
     m.chest = { x: w.W * 0.43, y: w.H * 0.9, state: 'locked', open: 0 };
-    banner(`🐣 Išsirito ${babies.length}!`, sub + ' Dabar juos užaugink – atsidarys lobis 🎁', 5);
+    banner(`🐣 Išsirito ${babies.length}!`, 'Užauginkite juos – atsidarys lobis 🎁. Saugokitės ryklio!', 5);
   }
 
+  // ---- 4 lygis: lobis ir auksinė ----
   function openChest() {
     m.phase = 'chest'; m.timer = 2.2;
     m.chest.state = 'open';
@@ -198,13 +164,57 @@ export function createMission(w) {
     g.vy = -0.2 * w.S;
     w.fishes.push(g);
     w.sparkle(g.x, g.y);
-    m.level = 3; m.phase = 'play'; m.goal = [g]; m.levelTotal = remaining();
-    banner('⭐ Auksinė žuvytė!', 'Ji labai drovi – judink ranką lėtai', 5);
+    m.level = 4; m.phase = 'play'; m.goal = [g]; m.levelTotal = remaining();
+    banner('⭐ Auksinė žuvytė!', 'Ji drovi – judink ranką lėtai. Ryklys nori ją pagauti!', 5);
+  }
+
+  // ---- 5 lygis: ryklių karalius ----
+  function startBoss() {
+    m.level = 5; m.phase = 'boss'; m.bossHits = 0; m.timer = 1.5; m.goal = [];
+    banner('👑 Ryklių karalius!', `Išvykite jį ${BOSS_HITS} kartus – mojuokite visi kartu!`, 4);
+  }
+
+  // ryklys išvytas
+  function sharkChased(boss) {
+    if (!(boss && m.phase === 'boss')) return;
+    m.bossHits++;
+    if (m.bossHits >= BOSS_HITS) levelUp(startParty, 'Visos misijos įveiktos! 🎉');
+    else { m.timer = 4; banner(`👑 Karalius išvytas ${m.bossHits}/${BOSS_HITS}`, 'Jis dar grįš – pasiruoškite!', 3); }
+  }
+
+  // ryklio niekas neišvijo: jis išvaiko žuvytes, ir lygis prasideda iš naujo
+  function sharkWon(boss) {
+    for (const f of w.fishes) f.fear = 1;
+    w.sad();
+    if (m.phase === 'boss') {
+      m.bossHits = 0; m.timer = 5;
+      banner('😱 Karalius išvaikė žuvytes!', 'Iš naujo – mojuokite greičiau, visi kartu!', 5);
+    } else if (m.active && m.phase === 'play') {
+      for (const f of m.goal) f.sizeTarget = BABY;
+      m.levelTotal = remaining();
+      banner('😱 Ryklys išvaikė žuvytes!', `${m.level} lygis iš naujo – vykite ryklį greičiau!`, 5);
+    } else {
+      for (const f of w.fishes) if (!f.sp.school) f.sizeTarget = Math.max(0.8, f.sizeTarget - 0.3);
+      banner('😱 Ryklys išvaikė žuvytes!', 'Kitą kartą vykite jį greičiau', 4);
+    }
+  }
+
+  // krabas įgnybo: didžiausia auginama žuvytė sumažėja
+  function pinch(k) {
+    const pool = m.active && m.phase === 'play' ? m.goal : w.fishes.filter((f) => !f.sp.school);
+    if (!pool.length) return;
+    const f = pool.reduce((a, b) => (b.sizeTarget > a.sizeTarget ? b : a));
+    const floor = m.active ? BABY : 0.7;
+    f.sizeTarget = Math.max(floor, f.sizeTarget - 0.15);
+    f.fear = 1;
+    if (m.active) m.levelTotal = Math.max(m.levelTotal, remaining());
+    w.sad();
+    banner('🦀 Krabas įgnybo!', 'Žuvytė sumažėjo – vykite krabus greičiau', 3);
   }
 
   function startParty() {
-    m.phase = 'party'; m.party = 14; m.dance = 0;
-    banner('🌈 Bravo! ★★★', 'Visos žuvytės užaugo!', 6);
+    m.phase = 'party'; m.party = 14; m.dance = 0; m.stars = LEVELS;
+    banner('🌈 Bravo! ★★★★★', 'Visos misijos įveiktos!', 6);
     w.sparkle(w.W / 2, w.H / 2);
   }
 
@@ -214,9 +224,6 @@ export function createMission(w) {
     return m.goal.reduce((a, f) => a + Math.max(0, Math.ceil((GROWN - f.sizeTarget - 1e-6) / b)), 0);
   }
 
-  // ---- garsai ----
-  function clack() { w.pop(0.35); setTimeout(() => w.pop(0.35), 90); }
-
   // ---- taisyklės žuvytėms ----
   function canEat(f) {
     if (!m.active) return true;
@@ -224,7 +231,7 @@ export function createMission(w) {
     return !f.sp.school && f.sizeTarget < GROWN; // sotūs suaugėliai palieka maistą mažyliams
   }
   function maxSize() { return m.active ? GROWN : 1.9; }
-  function bite(f) { return m.active ? BITE[m.level] || 0.07 : 0.08; }
+  function bite(f) { return m.active ? BITE[m.level] || 0.05 : 0.08; }
   function sizeFloor(f) { return m.active ? f.sizeTarget : Math.min(f.sizeTarget, GROWN); }
   // šokis: visos (ne neonai) plaukia ratu aplink ekrano vidurį
   function danceTarget(f, t) {
@@ -237,49 +244,9 @@ export function createMission(w) {
 
   // ---- piešimas ----
   function drawWorld(ctx, t) {
-    if (m.phase === 'party' || (m.done && m.stars >= 3)) drawRainbow(ctx, t);
+    if (m.phase === 'party' || (m.done && m.stars >= LEVELS)) drawRainbow(ctx, t);
     if (m.chest) drawChest(ctx, t);
     for (const e of m.eggs) if (!e.lost) drawEgg(ctx, e, t);
-    for (const c of m.crabs) drawCrab(ctx, c, t);
-  }
-
-  function drawCrab(ctx, c, t) {
-    const s = 0.075 * w.S;
-    ctx.save();
-    ctx.translate(c.x + (c.hurt > 0 ? Math.sin(t * 60) * 3 : 0), c.y);
-    ctx.strokeStyle = '#b83a1e'; ctx.lineWidth = Math.max(2, s * 0.06); ctx.lineCap = 'round';
-    for (let i = 0; i < 3; i++) for (const sd of [-1, 1]) { // kojos
-      const k = Math.sin(c.ph + i + (sd > 0 ? 1.5 : 0)) * 0.08 * s;
-      ctx.beginPath(); ctx.moveTo(sd * s * 0.3, s * 0.05); ctx.lineTo(sd * s * (0.55 + i * 0.08), s * 0.2 + k); ctx.stroke();
-    }
-    // žnyplės (pakeltos, kai neša ikrelį)
-    const up = c.egg ? -0.25 : 0;
-    for (const sd of [-1, 1]) {
-      ctx.beginPath(); ctx.moveTo(sd * s * 0.35, -s * 0.05); ctx.lineTo(sd * s * 0.55, (-0.25 + up) * s); ctx.stroke();
-      ctx.fillStyle = '#ff5a36';
-      ctx.beginPath(); ctx.ellipse(sd * s * 0.58, (-0.32 + up) * s, s * 0.13, s * 0.09, sd * 0.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#0b3f6b'; // žnyplių tarpelis
-      ctx.beginPath(); ctx.moveTo(sd * s * 0.62, (-0.32 + up) * s); ctx.lineTo(sd * s * 0.74, (-0.38 + up) * s); ctx.lineTo(sd * s * 0.74, (-0.28 + up) * s); ctx.fill();
-    }
-    // kūnas
-    ctx.fillStyle = '#ff5a36';
-    ctx.beginPath(); ctx.ellipse(0, 0, s * 0.42, s * 0.25, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.25)';
-    ctx.beginPath(); ctx.ellipse(-s * 0.1, -s * 0.08, s * 0.2, s * 0.08, 0, 0, Math.PI * 2); ctx.fill();
-    // akys ant kotelių
-    for (const sd of [-1, 1]) {
-      ctx.beginPath(); ctx.moveTo(sd * s * 0.12, -s * 0.2); ctx.lineTo(sd * s * 0.15, -s * 0.38); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sd * s * 0.15, -s * 0.42, s * 0.07, 0, 7); ctx.fill();
-      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(sd * s * 0.15 + c.side * -s * 0.02, -s * 0.42, s * (c.state === 'flee' ? 0.02 : 0.035), 0, 7); ctx.fill();
-    }
-    ctx.restore();
-    // kiek liko išvyti
-    if (c.state !== 'flee' && c.hp < 1) {
-      const bw = 0.08 * w.S, bh = 0.012 * w.S;
-      ctx.fillStyle = 'rgba(0,0,0,0.35)'; rr(ctx, c.x - bw / 2 - 2, c.y - s * 0.75 - 2, bw + 4, bh + 4, bh); ctx.fill();
-      ctx.fillStyle = c.hp > 0.5 ? '#ff7a1a' : '#2fbf71';
-      rr(ctx, c.x - bw / 2, c.y - s * 0.75, Math.max(bh, bw * c.hp), bh, bh / 2); ctx.fill();
-    }
   }
 
   function drawRainbow(ctx, t) {
@@ -343,23 +310,39 @@ export function createMission(w) {
   }
   const easeOut = (x) => 1 - Math.pow(1 - x, 3);
 
-  // Skydelis viršuje: misijos numeris, žvaigždutės, kiekvienos auginamos žuvytės juostelė.
+
+  // Skydelis viršuje: lygis, žvaigždutės, kiek dar kąsnelių / ikrelių / išvarymų iki kito lygio.
   function drawUI(ctx, t) {
     if (m.active) {
       const S = w.S;
-      const icon = 0.055 * S, gap = 0.02 * S;
+      const icon = 0.05 * S, gap = 0.015 * S;
       const n = m.phase === 'play' ? m.goal.length : 0;
-      const pw = Math.max(0.62 * S, n * (icon * 1.4 + gap) + 0.5 * S), ph = 0.11 * S;
+      const pw = Math.max(0.66 * S, n * (icon * 1.4 + gap) + 0.56 * S), ph = 0.11 * S;
       const x0 = w.W / 2 - pw / 2, y0 = 0.02 * S;
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
       rr(ctx, x0, y0, pw, ph, ph * 0.3); ctx.fill();
       ctx.fillStyle = '#1b2b44'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.font = `bold ${Math.round(0.026 * S)}px system-ui, sans-serif`;
-      ctx.fillText(`Lygis ${m.level}/3`, x0 + 0.02 * S, y0 + ph * 0.33);
-      ctx.font = `${Math.round(0.03 * S)}px system-ui, sans-serif`;
+      ctx.font = `bold ${Math.round(0.024 * S)}px system-ui, sans-serif`;
+      ctx.fillText(`Lygis ${m.level}/${LEVELS}`, x0 + 0.02 * S, y0 + ph * 0.25);
+      ctx.font = `${Math.round(0.016 * S)}px system-ui, sans-serif`;
+      ctx.fillText(TITLES[m.level] || '', x0 + 0.02 * S, y0 + ph * 0.52);
+      ctx.font = `${Math.round(0.024 * S)}px system-ui, sans-serif`;
       ctx.fillStyle = '#e8a400';
-      ctx.fillText('★'.repeat(m.stars) + '☆'.repeat(3 - m.stars), x0 + 0.02 * S, y0 + ph * 0.72);
-      let x = x0 + 0.22 * S;
+      ctx.fillText('★'.repeat(m.stars) + '☆'.repeat(LEVELS - m.stars), x0 + 0.02 * S, y0 + ph * 0.8);
+      let x = x0 + 0.24 * S;
+      const xr = x0 + pw - 0.21 * S;
+      const big = (txt, sub) => {
+        ctx.fillStyle = '#1b2b44'; ctx.textAlign = 'left';
+        ctx.font = `bold ${Math.round(0.042 * S)}px system-ui, "Segoe UI Emoji", sans-serif`;
+        ctx.fillText(txt, xr, y0 + ph * 0.4);
+        ctx.font = `${Math.round(0.016 * S)}px system-ui, sans-serif`;
+        ctx.fillText(sub, xr - 0.01 * S, y0 + ph * 0.8);
+      };
+      const bar = (p) => {
+        const bx = x0 + 0.02 * S, by = y0 + ph + 0.008 * S, bw = pw - 0.04 * S, bh = 0.018 * S;
+        ctx.fillStyle = 'rgba(255,255,255,0.7)'; rr(ctx, bx, by, bw, bh, bh / 2); ctx.fill();
+        ctx.fillStyle = '#2fbf71'; rr(ctx, bx, by, Math.max(bh, bw * Math.max(0, Math.min(1, p))), bh, bh / 2); ctx.fill();
+      };
       if (m.phase === 'play') {
         for (const f of m.goal) {
           const p = Math.max(0, Math.min(1, (f.size - BABY) / (GROWN - BABY)));
@@ -371,25 +354,21 @@ export function createMission(w) {
           rr(ctx, x, y0 + ph * 0.72, Math.max(ph * 0.14, icon * 1.2 * p), ph * 0.14, ph * 0.07); ctx.fill();
           x += icon * 1.4 + gap;
         }
-        // didelis skaičius: kiek dar kąsnelių iki kito lygio + bendra lygio juosta
         const left = remaining();
-        const xr = x0 + pw - 0.2 * S;
-        ctx.fillStyle = '#1b2b44'; ctx.textAlign = 'left';
-        ctx.font = `bold ${Math.round(0.045 * S)}px system-ui, "Segoe UI Emoji", sans-serif`;
-        ctx.fillText(`🍤 ${left}`, xr, y0 + ph * 0.4);
-        ctx.font = `${Math.round(0.018 * S)}px system-ui, sans-serif`;
-        ctx.fillText('kąsnelių iki kito lygio', xr - 0.01 * S, y0 + ph * 0.8);
-        const lp = 1 - left / Math.max(1, m.levelTotal);
-        const bx = x0 + 0.02 * S, by = y0 + ph + 0.008 * S, bw = pw - 0.04 * S, bh = 0.018 * S;
-        ctx.fillStyle = 'rgba(255,255,255,0.7)'; rr(ctx, bx, by, bw, bh, bh / 2); ctx.fill();
-        ctx.fillStyle = '#2fbf71'; rr(ctx, bx, by, Math.max(bh, bw * lp), bh, bh / 2); ctx.fill();
+        big(`🍤 ${left}`, 'kąsnelių iki kito lygio');
+        bar(1 - left / Math.max(1, m.levelTotal));
       } else if (m.phase === 'eggs') {
         const ok = m.eggs.filter((e) => !e.lost).length;
         ctx.fillStyle = '#1b2b44';
         ctx.font = `bold ${Math.round(0.04 * S)}px system-ui, "Segoe UI Emoji", sans-serif`;
-        ctx.fillText(`🥚 ${ok}/${m.eggs.length}   ⏱ ${Math.max(0, Math.ceil(HATCH - m.eggT))} s`, x, y0 + ph * 0.45);
-        ctx.font = `${Math.round(0.018 * S)}px system-ui, sans-serif`;
-        ctx.fillText('saugok ikrelius, kol išsiris', x, y0 + ph * 0.82);
+        ctx.fillText(`🥚 ${ok}/${m.eggs.length}`, x, y0 + ph * 0.45);
+        big(`⏱ ${Math.max(0, Math.ceil(HATCH - m.eggT))}`, 's iki išsiritimo');
+        bar(m.eggT / HATCH);
+      } else if (m.phase === 'boss') {
+        ctx.font = `bold ${Math.round(0.04 * S)}px system-ui, "Segoe UI Emoji", sans-serif`;
+        ctx.fillText('👑🦈', x, y0 + ph * 0.45);
+        big(`${m.bossHits}/${BOSS_HITS}`, 'kartų išvytas');
+        bar(m.bossHits / BOSS_HITS);
       } else {
         ctx.fillStyle = '#1b2b44'; ctx.font = `${Math.round(0.03 * S)}px system-ui, sans-serif`;
         ctx.fillText(m.phase === 'chest' ? '🎁 …' : m.phase === 'levelup' ? '⭐' : '🌈', x, y0 + ph * 0.5);
@@ -423,19 +402,18 @@ export function createMission(w) {
     ctx.lineWidth = 0.014 * S; ctx.strokeStyle = 'rgba(10,50,90,0.9)';
     const txt = `${m.level} LYGIS ĮVEIKTAS!`;
     ctx.strokeText(txt, 0, 0); ctx.fillStyle = '#ffe14d'; ctx.fillText(txt, 0, 0);
-    // žvaigždutės
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < LEVELS; i++) {
       const on = i < m.stars;
-      const pop = on ? Math.min(1, Math.max(0, (k - 0.4 - i * 0.35) / 0.25)) : 1;
+      const pop = on ? Math.min(1, Math.max(0, (k - 0.4 - i * 0.25) / 0.25)) : 1;
       if (on && pop <= 0) continue;
-      ctx.save(); ctx.translate((i - 1) * 0.12 * S, 0.12 * S); ctx.scale(0.6 + 0.4 * pop, 0.6 + 0.4 * pop);
-      ctx.font = `${Math.round(0.09 * S)}px system-ui, sans-serif`;
+      ctx.save(); ctx.translate((i - (LEVELS - 1) / 2) * 0.1 * S, 0.12 * S); ctx.scale(0.6 + 0.4 * pop, 0.6 + 0.4 * pop);
+      ctx.font = `${Math.round(0.08 * S)}px system-ui, sans-serif`;
       ctx.fillStyle = on ? '#ffd700' : 'rgba(255,255,255,0.35)';
       ctx.strokeStyle = 'rgba(10,50,90,0.9)'; ctx.lineWidth = 0.008 * S;
       ctx.strokeText('★', 0, 0); ctx.fillText('★', 0, 0);
       ctx.restore();
     }
-    ctx.font = `bold ${Math.round(0.036 * S)}px system-ui, "Segoe UI Emoji", sans-serif`;
+    ctx.font = `bold ${Math.round(0.034 * S)}px system-ui, "Segoe UI Emoji", sans-serif`;
     ctx.lineWidth = 0.009 * S;
     ctx.strokeText(m.nextText, 0, 0.24 * S); ctx.fillStyle = '#fff'; ctx.fillText(m.nextText, 0, 0.24 * S);
     ctx.restore();
@@ -470,5 +448,5 @@ export function createMission(w) {
     ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w2, y, r); ctx.closePath();
   }
 
-  return Object.assign(m, { start, freePlay, update, canEat, maxSize, bite, sizeFloor, danceTarget, drawWorld, drawUI, banner, paused, remaining });
+  return Object.assign(m, { start, freePlay, update, canEat, maxSize, bite, sizeFloor, danceTarget, drawWorld, drawUI, banner, paused, remaining, sharkChased, sharkWon, pinch });
 }
