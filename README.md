@@ -8,6 +8,18 @@ Ranka galima pradurti burbulus (pasigirsta „pop“).
 (iki ~2 kartų). Užaugusi iki didžiausio dydžio žuvytė sužiba auksinėmis žvaigždutėmis.
 Per kelias minutes žuvytės „suvirškina“ ir pamažu grįžta į normalų dydį, todėl galima maitinti vėl.
 
+**Misija (prasideda automatiškai):** akvariume iš pradžių tik viena mažylė.
+1. 🐣 **Išmaitink mažylę.** Kai ji užauga, padeda ikrelių, ir iš jų išsirita 3 nauji mažyliai.
+2. 🐟 **Užaugink 3 mažylius.** Ant smėlio stovi užrakinta lobio skrynia. Kai visi užauga, ji atsidaro
+   ir iš jos išplaukia auksinė žuvytė.
+3. ⭐ **Užaugink auksinę žuvytę.** Ji labai drovi, todėl ranką reikia judinti lėtai. Užaugusi ji gauna karūną.
+   Tada pasirodo vaivorykštė, visos žuvytės šoka ratu, ir prasideda laisvas žaidimas.
+
+Viršuje esantis skydelis rodo misijos numerį, žvaigždutes ir kiekvienos auginamos žuvytės augimo juostelę.
+Suaugusios žuvytės būna sočios ir maistą palieka mažyliams. Visa misija trunka ~3–5 min. (~30 maitinimo gestų).
+Jei 2 min niekas nežaidžia, misija prasideda iš naujo. Ją taip pat galima paleisti iš naujo telefono
+mygtuku **🔄 Nauja misija** arba TV klavišu `n`. Klavišas `v` įjungia laisvą žaidimą su visomis žuvytėmis.
+
 **Du vaikai kartu:** telefonas mato iki 4 rankų. Kiekviena ranka TV ekrane švyti savo spalva
 (mėlyna, geltona, žalia, oranžinė), maistas būna tos pačios spalvos. Žuvytės pasiskirsto tarp rankų,
 o vieno vaiko mostas išgąsdina tik tas žuvytes, kurios yra arti.

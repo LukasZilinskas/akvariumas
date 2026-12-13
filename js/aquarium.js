@@ -1,5 +1,6 @@
 // Akvariumas (TV puslapis): piešimas, žuvyčių elgsena, rankų priėmimas iš telefono.
 /* global Peer, qrcode */
+import { createMission, GROWN } from './mission.js';
 
 const canvas = document.getElementById('tank');
 const ctx = canvas.getContext('2d');
@@ -182,20 +183,20 @@ const SPECIES = {
   tang: { body: '#2f6bff', belly: '#6f9bff', fin: '#ffd21f', tail: '#ffd21f', len: [0.08, 0.1], round: 0.9, brave: 0.6, speed: 1.1 },
   sun: { body: '#ffd93b', belly: '#fff2a8', fin: '#ffc400', len: [0.06, 0.075], round: 1.25, brave: 1, speed: 0.9 },
   mint: { body: '#2fd3a0', belly: '#a5f5d8', fin: '#17a87c', dots: true, len: [0.07, 0.085], round: 1.05, brave: 0.4, speed: 1.15 },
+  gold: { body: '#ffc61a', belly: '#fff1a8', fin: '#ffa000', tail: '#ffb300', len: [0.085, 0.09], round: 1.1, brave: 0.05, speed: 1.2, golden: true },
   neon: { body: '#3ec8ff', belly: '#e6fbff', fin: '#9be7ff', redline: true, len: [0.03, 0.035], round: 0.8, brave: 0.1, speed: 1.4, school: true },
 };
 
 const fishes = [];
-const MAX_SIZE = 1.9;
 const fishLen = (f) => f.len * S * f.size;
-function makeFish(kind) {
+function makeFish(kind, opts = {}) {
   const sp = SPECIES[kind];
   return {
     kind, sp,
-    x: rand(0.1, 0.9) * W, y: rand(0.15, 0.75) * H,
+    x: opts.x ?? rand(0.1, 0.9) * W, y: opts.y ?? rand(0.15, 0.75) * H,
     vx: rand(-1, 1), vy: rand(-0.3, 0.3),
     len: rand(sp.len[0], sp.len[1]),
-    size: 1, sizeTarget: 1, chew: 0, eaten: 0, // auga ėdant
+    size: opts.size ?? 1, sizeTarget: opts.size ?? 1, chew: 0, eaten: 0, // auga ėdant
     phase: rand(0, 6), fear: 0, curious: 0,
     target: null, targetT: 0,
     orbit: rand(0, Math.PI * 2), orbitDir: Math.random() < 0.5 ? -1 : 1,
@@ -290,7 +291,7 @@ function updateFish(f, dt, t) {
 
   // maistas: artimiausias kąsnelis traukia labiau už ranką (kol nebaisu)
   let hungry = false;
-  if (f.fear < 0.3 && foods.length) {
+  if (f.fear < 0.3 && foods.length && mission.canEat(f)) {
     const mx = f.x + Math.cos(f.angle || 0) * L * 0.35, my = f.y + Math.sin(f.angle || 0) * L * 0.35;
     let best = null, bd = 0.7 * S;
     for (const fd of foods) {
@@ -303,6 +304,10 @@ function updateFish(f, dt, t) {
       if (Math.hypot(best.x - mx, best.y - my) < L * 0.3 + best.r * 2) eat(f, best);
     }
   }
+
+  // misijos šventė: šokis ratu
+  const dance = mission.danceTarget(f, t);
+  if (dance) { seekX = dance[0]; seekY = dance[1]; seekW = 3; f.fear = 0; }
 
   // tikslas
   const sx = seekX - f.x, sy = seekY - f.y;
@@ -335,7 +340,10 @@ function updateFish(f, dt, t) {
   f.y = Math.max(L * 0.5, Math.min(H * 0.9, f.y));
   f.phase += dt * (4 + Math.hypot(f.vx, f.vy) / S * 40);
   // pamažu „suvirškina“ – po kelių minučių vėl normalaus dydžio, kad žaidimas neįkyrėtų
-  f.sizeTarget = Math.max(1, f.sizeTarget - dt * 0.003);
+  f.sizeTarget = Math.max(mission.sizeFloor(f), f.sizeTarget - dt * 0.003);
+  if (f.sp.golden && Math.random() < dt * 2) {
+    particles.push({ x: f.x + rand(-0.5, 0.5) * L, y: f.y + rand(-0.2, 0.2) * L, vx: 0, vy: -0.01 * S, life: 0.6, r: 0.004 * S, gold: true });
+  }
   f.size += (f.sizeTarget - f.size) * Math.min(1, dt * 2);
   f.chew = Math.max(0, f.chew - dt);
   f.blink -= dt;
@@ -386,6 +394,10 @@ function drawFish(f) {
   ctx.beginPath();
   ctx.ellipse(0, 0, 0.38 * L, 0.21 * L * R, 0, 0, Math.PI * 2);
   ctx.fill();
+  if (f.size < 1) { // mažylis – blyškesnis
+    ctx.fillStyle = `rgba(255,255,255,${(1 - f.size) * 0.45})`;
+    ctx.fill();
+  }
   if (sp.stripes || sp.dots || sp.redline) {
     ctx.save(); ctx.clip();
     if (sp.stripes) {
@@ -411,7 +423,7 @@ function drawFish(f) {
   ctx.fill();
   ctx.globalAlpha = 1;
   // akis (didelė – vaikams)
-  const ex = 0.2 * L, ey = -0.04 * L, er = 0.075 * L;
+  const ex = 0.2 * L, ey = -0.04 * L, er = 0.075 * L * (f.size < 1 ? 1.35 : 1); // mažylių akys didesnės
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, ey, er, 0, 7); ctx.fill();
   if (f.blink > 0) {
     const scared = f.fear > 0.3;
@@ -422,6 +434,14 @@ function drawFish(f) {
   } else {
     ctx.strokeStyle = '#1a1a2a'; ctx.lineWidth = Math.max(1, er * 0.25);
     ctx.beginPath(); ctx.moveTo(ex - er, ey); ctx.lineTo(ex + er, ey); ctx.stroke();
+  }
+  if (sp.golden && f.size >= GROWN - 0.05) { // užaugusi auksinė – su karūna
+    ctx.fillStyle = '#ffd700'; ctx.strokeStyle = '#b8860b'; ctx.lineWidth = Math.max(1, L * 0.01);
+    const cx0 = 0.02 * L, cy0 = -0.19 * L * R, cw = 0.2 * L, ch = 0.12 * L;
+    ctx.beginPath();
+    ctx.moveTo(cx0 - cw / 2, cy0); ctx.lineTo(cx0 - cw / 2, cy0 - ch); ctx.lineTo(cx0 - cw / 4, cy0 - ch * 0.5);
+    ctx.lineTo(cx0, cy0 - ch * 1.1); ctx.lineTo(cx0 + cw / 4, cy0 - ch * 0.5); ctx.lineTo(cx0 + cw / 2, cy0 - ch);
+    ctx.lineTo(cx0 + cw / 2, cy0); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   // burnytė
   ctx.strokeStyle = 'rgba(40,20,10,0.6)'; ctx.lineWidth = Math.max(1, L * 0.015);
@@ -467,11 +487,12 @@ function eat(f, fd) {
   foods.splice(i, 1);
   f.chew = 0.35;
   f.eaten++;
-  const wasMax = f.sizeTarget >= MAX_SIZE;
-  f.sizeTarget = Math.min(MAX_SIZE, f.sizeTarget + (f.sp.school ? 0.05 : 0.08));
+  const cap = mission.maxSize();
+  const wasMax = f.sizeTarget >= cap;
+  f.sizeTarget = Math.min(cap, f.sizeTarget + (f.sp.school ? 0.05 : mission.bite(f)));
   for (let k = 0; k < 4; k++) particles.push({ x: fd.x, y: fd.y, vx: rand(-1, 1) * 0.04 * S, vy: rand(-1, 0) * 0.04 * S, life: 0.35, r: fd.r * 0.4 });
   pop(0.7);
-  if (!wasMax && f.sizeTarget >= MAX_SIZE) sparkle(f.x, f.y);
+  if (!wasMax && f.sizeTarget >= cap) sparkle(f.x, f.y);
 }
 function sparkle(x, y) {
   // žuvytė užaugo iki didžiausios – auksinės žvaigždutės
@@ -622,6 +643,13 @@ function roundRect(x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 
+// ---------- Misija ----------
+const mission = createMission({
+  get W() { return W; }, get H() { return H; }, get S() { return S; },
+  fishes, particles, makeFish, drawFish, pop, plink, sparkle, burst, rand,
+  anyHand: () => [...hands.values()].some((h) => h.visible),
+});
+
 // ---------- Ciklas ----------
 let lastT = performance.now() / 1000;
 function frame(nowMs) {
@@ -633,15 +661,18 @@ function frame(nowMs) {
   for (const f of fishes) updateFish(f, dt, t);
   updateBubbles(dt, t);
   updateFood(dt, t);
+  mission.update(dt, t);
 
   ctx.drawImage(bg, 0, 0, W, H);
   drawRays(t);
   drawWeeds(t);
+  mission.drawWorld(ctx, t);
   const sorted = fishes.slice().sort((a, b) => a.len * a.size - b.len * b.size);
   drawFood();
   for (const f of sorted) drawFish(f);
   drawBubbles();
   drawHands(t);
+  mission.drawUI(ctx, t);
   drawMarkers();
   if (settings.debug) drawDebug(t);
   requestAnimationFrame(frame);
@@ -709,6 +740,7 @@ function startPeer() {
 function onPhoneData(from, msg) {
   if (!msg || typeof msg !== 'object') return;
   const t = performance.now() / 1000;
+  if (msg.t === 'cmd' && msg.cmd === 'mission') { mission.start(); return; }
   if (msg.t === 'hello') {
     conns.get(from)?.send({ t: 'layout', markers: markerLayout, aspect: W / H });
   } else if (msg.t === 'hands' && Array.isArray(msg.hands)) {
@@ -749,6 +781,8 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'h') settings.glow = !settings.glow;
   if (e.key === 'd') settings.debug = !settings.debug;
   if (e.key === 'r') for (const f of fishes) f.sizeTarget = 1;
+  if (e.key === 'n') mission.start(); // nauja misija
+  if (e.key === 'v') { populate(); mission.freePlay(); } // laisvas žaidimas be misijos
   if (e.key === 'q') overlay.classList.toggle('hidden');
 });
 let cursorTimer = 0;
@@ -760,9 +794,9 @@ window.addEventListener('mousemove', () => {
 
 window.addEventListener('resize', resize);
 resize();
-populate();
+mission.start();
 setStatus();
 requestAnimationFrame(frame);
-window.__akv = { hands, fishes }; // derinimui naršyklės konsolėje
+window.__akv = { hands, fishes, mission }; // derinimui naršyklės konsolėje
 if (typeof Peer === 'function') startPeer();
 else document.getElementById('qrHint').textContent = 'Nepavyko įkelti PeerJS (reikia interneto).';

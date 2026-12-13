@@ -320,6 +320,9 @@ function setMode(m) {
 $('btnAuto').onclick = () => setMode('auto');
 $('btnManual').onclick = () => setMode('manual');
 $('btnTouch').onclick = () => setMode('touch');
+$('btnMission').onclick = () => {
+  if (conn && conn.open) conn.send({ t: 'cmd', cmd: 'mission' });
+};
 $('btnDebug').onclick = () => {
   state.debug = !state.debug;
   $('btnDebug').classList.toggle('on', state.debug);
